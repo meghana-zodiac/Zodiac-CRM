@@ -13,7 +13,6 @@ import {
   PhoneCall,
   CheckSquare,
   ClipboardList,
-  ClipboardCheck,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -50,14 +49,8 @@ export const navGroups: NavGroup[] = [
       { label: "Corporate Leads", to: "/leads", icon: Sparkles },
       { label: "Clients", to: "/accounts", icon: Building2 },
       { label: "BD Proposals & SLAs", to: "/deals", icon: FileSignature },
-      { label: "Daily POA & KRA", to: "/poa", icon: ClipboardList },
-      { label: "My Daily EOD", to: "/eod", icon: ClipboardCheck },
-      {
-        label: "Team EOD Review",
-        to: "/eod-review",
-        icon: UsersRound,
-        adminOnly: true,
-      },
+      { label: "Daily Performance", to: "/daily-performance", icon: ClipboardList },
+      { label: "Team Performance", to: "/team-performance", icon: UsersRound },
     ],
   },
   {

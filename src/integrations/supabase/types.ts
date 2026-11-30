@@ -527,6 +527,7 @@ export type Database = {
       };
       cag_monthly_summary: {
         Row: {
+          source_meta: Json;
           bookings_actual: number;
           bookings_target: number;
           clients_acquired_actual: number;
@@ -543,6 +544,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          source_meta?: Json;
           bookings_actual?: number;
           bookings_target?: number;
           clients_acquired_actual?: number;
@@ -559,6 +561,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          source_meta?: Json;
           bookings_actual?: number;
           bookings_target?: number;
           clients_acquired_actual?: number;
@@ -988,6 +991,8 @@ export type Database = {
       };
       poa_entries: {
         Row: {
+          source_meta: Json;
+          calls_connected: number | null;
           actual_leads: number;
           actual_revenue: number;
           calls_made: number;
@@ -1018,6 +1023,8 @@ export type Database = {
           vc_meetings: number;
         };
         Insert: {
+          source_meta?: Json;
+          calls_connected?: number | null;
           actual_leads?: number;
           actual_revenue?: number;
           calls_made?: number;
@@ -1048,6 +1055,8 @@ export type Database = {
           vc_meetings?: number;
         };
         Update: {
+          source_meta?: Json;
+          calls_connected?: number | null;
           actual_leads?: number;
           actual_revenue?: number;
           calls_made?: number;

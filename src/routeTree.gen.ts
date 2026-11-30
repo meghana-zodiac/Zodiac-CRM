@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as CallsRouteImport } from './routes/calls'
 import { Route as ContactsRouteImport } from './routes/contacts'
+import { Route as DailyPerformanceRouteImport } from './routes/daily-performance'
 import { Route as DealsRouteImport } from './routes/deals'
 import { Route as EodRouteImport } from './routes/eod'
 import { Route as EodReviewRouteImport } from './routes/eod-review'
@@ -20,9 +21,11 @@ import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as MeetingsRouteImport } from './routes/meetings'
 import { Route as PoaRouteImport } from './routes/poa'
 import { Route as TasksRouteImport } from './routes/tasks'
+import { Route as TeamPerformanceRouteImport } from './routes/team-performance'
 import { Route as TrainersRouteImport } from './routes/trainers'
 import { Route as TrainingBatchesRouteImport } from './routes/training-batches'
 import { Route as TrainingRequestsRouteImport } from './routes/training-requests'
+import { Route as UsageRouteImport } from './routes/usage'
 import { Route as ModulesModuleRouteImport } from './routes/modules.$module'
 import { Route as ApiPushDispatchRouteImport } from './routes/api.push.dispatch'
 
@@ -44,6 +47,11 @@ const CallsRoute = CallsRouteImport.update({
 const ContactsRoute = ContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DailyPerformanceRoute = DailyPerformanceRouteImport.update({
+  id: '/daily-performance',
+  path: '/daily-performance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DealsRoute = DealsRouteImport.update({
@@ -81,6 +89,11 @@ const TasksRoute = TasksRouteImport.update({
   path: '/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamPerformanceRoute = TeamPerformanceRouteImport.update({
+  id: '/team-performance',
+  path: '/team-performance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrainersRoute = TrainersRouteImport.update({
   id: '/trainers',
   path: '/trainers',
@@ -94,6 +107,11 @@ const TrainingBatchesRoute = TrainingBatchesRouteImport.update({
 const TrainingRequestsRoute = TrainingRequestsRouteImport.update({
   id: '/training-requests',
   path: '/training-requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsageRoute = UsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ModulesModuleRoute = ModulesModuleRouteImport.update({
@@ -112,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/accounts': typeof AccountsRoute
   '/calls': typeof CallsRoute
   '/contacts': typeof ContactsRoute
+  '/daily-performance': typeof DailyPerformanceRoute
   '/deals': typeof DealsRoute
   '/eod': typeof EodRoute
   '/eod-review': typeof EodReviewRoute
@@ -119,9 +138,11 @@ export interface FileRoutesByFullPath {
   '/meetings': typeof MeetingsRoute
   '/poa': typeof PoaRoute
   '/tasks': typeof TasksRoute
+  '/team-performance': typeof TeamPerformanceRoute
   '/trainers': typeof TrainersRoute
   '/training-batches': typeof TrainingBatchesRoute
   '/training-requests': typeof TrainingRequestsRoute
+  '/usage': typeof UsageRoute
   '/modules/$module': typeof ModulesModuleRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
 }
@@ -130,6 +151,7 @@ export interface FileRoutesByTo {
   '/accounts': typeof AccountsRoute
   '/calls': typeof CallsRoute
   '/contacts': typeof ContactsRoute
+  '/daily-performance': typeof DailyPerformanceRoute
   '/deals': typeof DealsRoute
   '/eod': typeof EodRoute
   '/eod-review': typeof EodReviewRoute
@@ -137,9 +159,11 @@ export interface FileRoutesByTo {
   '/meetings': typeof MeetingsRoute
   '/poa': typeof PoaRoute
   '/tasks': typeof TasksRoute
+  '/team-performance': typeof TeamPerformanceRoute
   '/trainers': typeof TrainersRoute
   '/training-batches': typeof TrainingBatchesRoute
   '/training-requests': typeof TrainingRequestsRoute
+  '/usage': typeof UsageRoute
   '/modules/$module': typeof ModulesModuleRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
 }
@@ -149,6 +173,7 @@ export interface FileRoutesById {
   '/accounts': typeof AccountsRoute
   '/calls': typeof CallsRoute
   '/contacts': typeof ContactsRoute
+  '/daily-performance': typeof DailyPerformanceRoute
   '/deals': typeof DealsRoute
   '/eod': typeof EodRoute
   '/eod-review': typeof EodReviewRoute
@@ -156,9 +181,11 @@ export interface FileRoutesById {
   '/meetings': typeof MeetingsRoute
   '/poa': typeof PoaRoute
   '/tasks': typeof TasksRoute
+  '/team-performance': typeof TeamPerformanceRoute
   '/trainers': typeof TrainersRoute
   '/training-batches': typeof TrainingBatchesRoute
   '/training-requests': typeof TrainingRequestsRoute
+  '/usage': typeof UsageRoute
   '/modules/$module': typeof ModulesModuleRoute
   '/api/push/dispatch': typeof ApiPushDispatchRoute
 }
@@ -169,6 +196,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/calls'
     | '/contacts'
+    | '/daily-performance'
     | '/deals'
     | '/eod'
     | '/eod-review'
@@ -176,9 +204,11 @@ export interface FileRouteTypes {
     | '/meetings'
     | '/poa'
     | '/tasks'
+    | '/team-performance'
     | '/trainers'
     | '/training-batches'
     | '/training-requests'
+    | '/usage'
     | '/modules/$module'
     | '/api/push/dispatch'
   fileRoutesByTo: FileRoutesByTo
@@ -187,6 +217,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/calls'
     | '/contacts'
+    | '/daily-performance'
     | '/deals'
     | '/eod'
     | '/eod-review'
@@ -194,9 +225,11 @@ export interface FileRouteTypes {
     | '/meetings'
     | '/poa'
     | '/tasks'
+    | '/team-performance'
     | '/trainers'
     | '/training-batches'
     | '/training-requests'
+    | '/usage'
     | '/modules/$module'
     | '/api/push/dispatch'
   id:
@@ -205,6 +238,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/calls'
     | '/contacts'
+    | '/daily-performance'
     | '/deals'
     | '/eod'
     | '/eod-review'
@@ -212,9 +246,11 @@ export interface FileRouteTypes {
     | '/meetings'
     | '/poa'
     | '/tasks'
+    | '/team-performance'
     | '/trainers'
     | '/training-batches'
     | '/training-requests'
+    | '/usage'
     | '/modules/$module'
     | '/api/push/dispatch'
   fileRoutesById: FileRoutesById
@@ -224,6 +260,7 @@ export interface RootRouteChildren {
   AccountsRoute: typeof AccountsRoute
   CallsRoute: typeof CallsRoute
   ContactsRoute: typeof ContactsRoute
+  DailyPerformanceRoute: typeof DailyPerformanceRoute
   DealsRoute: typeof DealsRoute
   EodRoute: typeof EodRoute
   EodReviewRoute: typeof EodReviewRoute
@@ -231,9 +268,11 @@ export interface RootRouteChildren {
   MeetingsRoute: typeof MeetingsRoute
   PoaRoute: typeof PoaRoute
   TasksRoute: typeof TasksRoute
+  TeamPerformanceRoute: typeof TeamPerformanceRoute
   TrainersRoute: typeof TrainersRoute
   TrainingBatchesRoute: typeof TrainingBatchesRoute
   TrainingRequestsRoute: typeof TrainingRequestsRoute
+  UsageRoute: typeof UsageRoute
   ModulesModuleRoute: typeof ModulesModuleRoute
   ApiPushDispatchRoute: typeof ApiPushDispatchRoute
 }
@@ -266,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/contacts'
       fullPath: '/contacts'
       preLoaderRoute: typeof ContactsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daily-performance': {
+      id: '/daily-performance'
+      path: '/daily-performance'
+      fullPath: '/daily-performance'
+      preLoaderRoute: typeof DailyPerformanceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deals': {
@@ -317,6 +363,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TasksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/team-performance': {
+      id: '/team-performance'
+      path: '/team-performance'
+      fullPath: '/team-performance'
+      preLoaderRoute: typeof TeamPerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/trainers': {
       id: '/trainers'
       path: '/trainers'
@@ -336,6 +389,13 @@ declare module '@tanstack/react-router' {
       path: '/training-requests'
       fullPath: '/training-requests'
       preLoaderRoute: typeof TrainingRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/usage': {
+      id: '/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof UsageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/modules/$module': {
@@ -360,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountsRoute: AccountsRoute,
   CallsRoute: CallsRoute,
   ContactsRoute: ContactsRoute,
+  DailyPerformanceRoute: DailyPerformanceRoute,
   DealsRoute: DealsRoute,
   EodRoute: EodRoute,
   EodReviewRoute: EodReviewRoute,
@@ -367,9 +428,11 @@ const rootRouteChildren: RootRouteChildren = {
   MeetingsRoute: MeetingsRoute,
   PoaRoute: PoaRoute,
   TasksRoute: TasksRoute,
+  TeamPerformanceRoute: TeamPerformanceRoute,
   TrainersRoute: TrainersRoute,
   TrainingBatchesRoute: TrainingBatchesRoute,
   TrainingRequestsRoute: TrainingRequestsRoute,
+  UsageRoute: UsageRoute,
   ModulesModuleRoute: ModulesModuleRoute,
   ApiPushDispatchRoute: ApiPushDispatchRoute,
 }
