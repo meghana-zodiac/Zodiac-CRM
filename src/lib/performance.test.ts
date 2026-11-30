@@ -7,6 +7,7 @@ import {
   periodRange,
   monthlyPeople,
   sumRecorded,
+  mergeCompanyServices,
   type PerformanceDaily,
   type MonthlyPerformance,
 } from "./performance";
@@ -101,4 +102,10 @@ describe("performance reporting", () => {
       dailyPayload(day, day.date, day.team_member, { actual_leads: 1.2 }, "", false),
     ).toThrow();
   });
+});
+
+it("retains multiple services without duplicating a company", () => {
+  expect(mergeCompanyServices("Recruitment", "Training", "recruitment", "—")).toBe(
+    "recruitment · Training",
+  );
 });
