@@ -59,10 +59,13 @@ export async function createClientGroup(
         email_addresses: emailList,
       };
     });
-  const { error } = await supabase.rpc("create_client_group", {
-    p_client: client as Json,
-    p_contract: input.p_contract,
-    p_contacts: rows as Json,
-  });
+  const { error } = await supabase.rpc(
+    payload["onboarded_on"] ? "create_client_group_with_onboarding" : "create_client_group",
+    {
+      p_client: client as Json,
+      p_contract: input.p_contract,
+      p_contacts: rows as Json,
+    },
+  );
   if (error) throw new Error(error.message);
 }

@@ -509,6 +509,7 @@ export function LeadImportDialog({
           continue;
         }
         payload.push({
+          performance_imported: true,
           company_name: row.company_name,
           contact_name: row.contact_name,
           industry: row.industry,
@@ -587,8 +588,8 @@ export function LeadImportDialog({
               <FileSpreadsheet className="mx-auto size-9 text-muted-foreground" />
               <p className="mt-2 text-sm font-medium">Upload .xlsx, .xls, or .csv</p>
               <p className="text-xs text-muted-foreground">
-                Current Company is required. Priority is optional: Hot, Warm or Cold.
-                Blank priorities stay unset.
+                Current Company is required. Priority is optional: Hot, Warm or Cold. Blank
+                priorities stay unset.
               </p>
             </div>
           ) : (

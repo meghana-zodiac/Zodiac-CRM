@@ -1,3 +1,4 @@
+import { ConvertLeadButton } from "@/components/crm/convert-lead-button";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -120,7 +121,10 @@ function PrioritySelect({
           {LEAD_PRIORITIES.map((priority) => (
             <SelectItem key={priority} value={priority}>
               <span className="flex items-center gap-2">
-                <span className={`size-2.5 rounded-full ${LEAD_PRIORITY_STYLES[priority].dot}`} aria-hidden="true" />
+                <span
+                  className={`size-2.5 rounded-full ${LEAD_PRIORITY_STYLES[priority].dot}`}
+                  aria-hidden="true"
+                />
                 {priority}
               </span>
             </SelectItem>
@@ -824,9 +828,12 @@ function LeadsPage() {
                     {row.country ? <span>{leadCountryName(row.country)}</span> : null}
                   </div>
                 </div>
-                <span className="w-fit shrink-0 rounded-full border border-primary/20 bg-surface px-2.5 py-1 text-xs font-medium text-primary">
-                  {contactCount} HR {contactCount === 1 ? "contact" : "contacts"}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ConvertLeadButton lead={row} />
+                  <span className="w-fit shrink-0 rounded-full border border-primary/20 bg-surface px-2.5 py-1 text-xs font-medium text-primary">
+                    {contactCount} HR {contactCount === 1 ? "contact" : "contacts"}
+                  </span>
+                </div>
               </div>
             )}
             allowCreate={tab !== "ceipal"}

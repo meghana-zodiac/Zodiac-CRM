@@ -1,3 +1,11 @@
+import {
+  automaticPerformanceQuery,
+  resolvedDaily,
+  resolvedDays,
+  sumResolved,
+  monthlyClientTotal,
+} from "@/lib/performance-auto";
+import { CalendarPerformance } from "./calendar-performance";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -38,7 +46,6 @@ import {
   periodRange,
   dailyPerformanceQuery,
   latestImportedReportQuery,
-  sumDaily,
   mergeCompanyServices,
   monthlyPerformanceQuery,
   performanceActivityQuery,
@@ -242,7 +249,8 @@ function DailyEditor({
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <p className="text-xs text-muted-foreground">
-        Leave unknown figures blank. A call started does not confirm that it connected.
+        Leave automated fields blank to use CRM counts. Enter a number only to override it. A call
+        started does not confirm a connection.
       </p>
       <Button type="submit" className="w-full sm:w-auto" disabled={save.isPending}>
         <Save className="size-4" />
@@ -255,6 +263,7 @@ export function DailyPerformanceModule() {
   const [date, setDate] = useState(performanceToday);
   const month = date.slice(0, 7);
   const entries = useQuery(dailyPerformanceQuery(month));
+  const automatic = useQuery(automaticPerformanceQuery(month));
   const people = usePeople((entries.data ?? []).map((r) => r.team_member));
   const [editing, setEditing] = useState(false);
   const owner =
@@ -266,7 +275,14 @@ export function DailyPerformanceModule() {
     (r) => r.date === date && samePerformanceOwner(owner, r.team_member),
   );
   const activity = useQuery(performanceActivityQuery(date, owner));
+  const autoDay = automatic.data?.find(
+    (r) => r.event_date === date && samePerformanceOwner(owner, r.owner_name),
+  );
+  const history = resolvedDays(entries.data ?? [], automatic.data ?? []).filter((d) =>
+    samePerformanceOwner(owner, d.owner),
+  );
   const metrics = [
+    { label: "Calls started", field: "calls_made", target: "" },
     { label: "New leads", field: "actual_leads", target: "target_leads" },
     {
       label: "Follow-up calls connected",
@@ -328,7 +344,8 @@ export function DailyPerformanceModule() {
       )}
       {!entries.isLoading && !entries.error && !existing && (
         <p className="text-sm text-muted-foreground">
-          No report recorded for this date. Add your achievements when ready.
+          No manual report for this date. Available CRM activity is shown automatically; add only
+          missing details or corrections.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -336,7 +353,7 @@ export function DailyPerformanceModule() {
           <Stat
             key={m.field}
             label={m.label}
-            actual={recordedValue(existing, m.field)}
+            actual={resolvedDaily(existing, autoDay?.metrics, m.field)}
             target={recordedValue(existing, m.target)}
           />
         ))}
@@ -404,35 +421,42 @@ export function DailyPerformanceModule() {
               </tr>
             </thead>
             <tbody>
-              {(entries.data ?? [])
-                .filter((r) => samePerformanceOwner(owner, r.team_member))
-                .map((r) => (
-                  <tr key={r.id}>
-                    <td className={td}>
-                      <button
-                        className="text-primary underline underline-offset-2"
-                        onClick={() => setDate(r.date)}
-                      >
-                        {r.date}
-                      </button>
-                    </td>
-                    {[
-                      "actual_leads",
-                      "clients_called",
-                      "proposals_shared",
-                      "clients_onboarded",
-                    ].map((f) => (
+              {history.map((day) => (
+                <tr key={`${day.owner}:${day.date}`}>
+                  <td className={td}>
+                    <button
+                      className="text-primary underline underline-offset-2"
+                      onClick={() => setDate(day.date)}
+                    >
+                      {day.date}
+                    </button>
+                  </td>
+                  {["actual_leads", "clients_called", "proposals_shared", "clients_onboarded"].map(
+                    (f) => (
                       <td key={f} className={td}>
-                        {number(recordedValue(r, f))}
+                        {number(day.metrics[f] ?? null)}
                       </td>
-                    ))}
-                    <td className={td}>{sourceMeta(r).spreadsheet_id ? "Sheet history" : "CRM"}</td>
-                  </tr>
-                ))}
+                    ),
+                  )}
+                  <td className={td}>
+                    {sourceMeta(day.saved).spreadsheet_id
+                      ? "Sheet history"
+                      : day.saved
+                        ? "Saved / automatic"
+                        : "CRM automatic"}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </section>
+      {owner === people.member?.display_name && <CalendarPerformance date={date} />}
+      {automatic.error && (
+        <p role="alert" className="text-sm text-destructive">
+          Automatic counts could not load: {automatic.error.message}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Historical Google Sheet figures are retained as a reference. Blank source cells remain
         unrecorded.
@@ -564,6 +588,7 @@ export function TeamPerformanceModule() {
   const [editAccount, setEditAccount] = useState<Account | null>(null);
   const contacts = useQuery({ ...contactsQuery(), enabled: Boolean(viewing) });
   const daily = useQuery(dailyPerformanceQuery(month, ytd));
+  const automatic = useQuery(automaticPerformanceQuery(month, ytd));
   const bounds = periodRange(month, ytd);
   const rows = (monthly.data ?? []).filter(
     (r) =>
@@ -573,7 +598,9 @@ export function TeamPerformanceModule() {
       samePerformanceOwner(owner, r.team_member),
   );
   const scopedNames = people.names.filter((n) => samePerformanceOwner(owner, n));
-  const dailyRows = (daily.data ?? []).filter((r) => samePerformanceOwner(owner, r.team_member));
+  const dailyRows = resolvedDays(daily.data ?? [], automatic.data ?? []).filter((r) =>
+    samePerformanceOwner(owner, r.owner),
+  );
   const companies = new Map<string, CompanyRow>();
   // Historical rows are context. Matching current records take precedence rather than duplicating companies.
   for (const r of rows)
@@ -682,13 +709,14 @@ export function TeamPerformanceModule() {
           </Button>
         </div>
       </div>
-      {(monthly.error || leads.error || accounts.error || contracts.error) && (
+      {(monthly.error || leads.error || accounts.error || contracts.error || automatic.error) && (
         <p role="alert" className="text-sm text-destructive">
           Some performance data could not load.{" "}
           {monthly.error?.message ??
             leads.error?.message ??
             accounts.error?.message ??
-            contracts.error?.message}
+            contracts.error?.message ??
+            automatic.error?.message}
         </p>
       )}
       {monthly.isPending ? (
@@ -697,7 +725,7 @@ export function TeamPerformanceModule() {
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat
             label="Clients acquired"
-            actual={sumRecorded(rows, "clients_acquired_actual")}
+            actual={monthlyClientTotal(rows, dailyRows, owner, bounds.start, bounds.end)}
             target={sumRecorded(rows, "clients_acquired_target")}
           />
           <Stat
@@ -715,8 +743,8 @@ export function TeamPerformanceModule() {
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Totals include recorded monthly figures only; missing entries are shown as —. Daily reports
-        and live client counts are not added to these totals.
+        Saved monthly client figures override automatic counts. Unrecorded months use confirmed CRM
+        onboardings. Bookings and revenue remain manual; the same work is never added twice.
       </p>
       <section className={panel}>
         <h2 className="border-b border-border p-4 font-medium">
@@ -728,22 +756,22 @@ export function TeamPerformanceModule() {
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
             {[
               ["New leads", "actual_leads"],
-              ["Clients called", "clients_called"],
+              ["Calls started", "calls_made"],
               ["Calls connected", "calls_connected"],
               ["Proposals shared", "proposals_shared"],
             ].map(([label, field]) => (
               <div key={field}>
                 <p className="text-xs text-muted-foreground">{label}</p>
                 <p className="mt-1 text-xl font-semibold">
-                  {daily.isPending ? "…" : number(sumDaily(dailyRows, field!))}
+                  {daily.isPending ? "…" : number(sumResolved(dailyRows, field!))}
                 </p>
               </div>
             ))}
           </div>
         )}
         <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          From saved daily reports. Unknown outcomes remain blank; client acquisition above comes
-          from monthly totals.
+          CRM counts fill unrecorded achievements. Saved daily figures take priority. Calendar
+          meetings count only after Held confirmation.
         </p>
       </section>
       <section className={panel}>
@@ -770,7 +798,7 @@ export function TeamPerformanceModule() {
                   <tr key={n}>
                     <td className={td}>{n}</td>
                     <td className={td}>
-                      {number(sumRecorded(mine, "clients_acquired_actual"))} /{" "}
+                      {number(monthlyClientTotal(mine, dailyRows, n, bounds.start, bounds.end))} /{" "}
                       {number(sumRecorded(mine, "clients_acquired_target"))}
                     </td>
                     <td className={td}>{number(sumRecorded(mine, "bookings_actual"), true)}</td>

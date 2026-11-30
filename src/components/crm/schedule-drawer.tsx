@@ -98,7 +98,11 @@ export function ScheduleDrawer({
 
   const upcoming = useMemo(() => {
     return (activities.data ?? [])
-      .filter((a) => a.status !== "Completed")
+      .filter(
+        (a) =>
+          a.status !== "Completed" &&
+          !["Cancelled", "Rescheduled"].includes(a.meeting_outcome ?? ""),
+      )
       .filter((a) => Boolean(a.due_date))
       .filter((a) =>
         rep === "mine"

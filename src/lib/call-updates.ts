@@ -14,6 +14,7 @@ export type ReviewCall = {
 };
 export type CallUpdateInput = {
   outcome: string;
+  isFollowUp?: boolean;
   notes: string;
   nextAction: string;
   followUpAt: string;
@@ -74,6 +75,7 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
     phone: log.phone_number,
     started_at: log.created_at,
     outcome: input.outcome,
+    is_follow_up: input.isFollowUp ?? previous["is_follow_up"] ?? false,
     next_action: input.nextAction,
     follow_up_at: followUpAt,
     follow_up_activity_id: followUpId,

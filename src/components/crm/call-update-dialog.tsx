@@ -13,11 +13,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { detailText, saveCallUpdates, type ReviewCall } from "@/lib/call-updates";
+import { callDetails, detailText, saveCallUpdates, type ReviewCall } from "@/lib/call-updates";
 
 const outcomes = [
   "Not recorded",
   "Connected",
+  "Connected to HR",
+  "Connected to Receptionist",
   "Unanswered",
   "Busy",
   "Switched Off",
@@ -45,6 +47,9 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
   const [outcome, setOutcome] = useState(
     () => detailText(call.activity, "outcome") || "Not recorded",
   );
+  const [isFollowUp, setIsFollowUp] = useState(
+    () => callDetails(call.activity?.service_details ?? null)["is_follow_up"] === true,
+  );
   const [notes, setNotes] = useState(call.activity?.notes ?? "");
   const [nextAction, setNextAction] = useState(
     () => detailText(call.activity, "next_action") || "Call Again",
@@ -56,9 +61,17 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
   const [followUpId] = useState(() => crypto.randomUUID());
   const save = useMutation({
     mutationFn: () =>
-      saveCallUpdates(call, { outcome, notes, nextAction, priority, followUpAt, followUpId }),
+      saveCallUpdates(call, {
+        outcome,
+        notes,
+        nextAction,
+        priority,
+        followUpAt,
+        followUpId,
+        isFollowUp,
+      }),
     onSuccess: () => {
-      for (const key of ["call-logs", "call-log-updates", "activities"]) {
+      for (const key of ["call-logs", "call-log-updates", "activities", "performance-auto"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast.success("Call updates saved");
@@ -90,6 +103,14 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
           className="space-y-4"
         >
           <fieldset disabled={save.isPending} className="space-y-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={Boolean(isFollowUp)}
+                onChange={(e) => setIsFollowUp(e.target.checked)}
+              />
+              This was a follow-up call
+            </label>
             <div className="space-y-1.5">
               <Label htmlFor="call-update-outcome">Call outcome</Label>
               <select

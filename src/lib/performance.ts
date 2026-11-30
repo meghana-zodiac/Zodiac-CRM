@@ -38,6 +38,7 @@ export const DAILY_ACTUALS = [
   ["actual_leads", "New leads"],
   ["follow_up_calls_connected", "Follow-up calls connected"],
   ["clients_called", "Clients called"],
+  ["calls_made", "Calls started"],
   ["calls_connected", "Calls connected"],
   ["proposals_shared", "Proposals shared"],
   ["vc_meetings", "Video meetings held"],
@@ -261,7 +262,10 @@ export function dailyPayload(
     else fields.delete(field);
   }
   if (!isAdmin && !existing) for (const [field] of DAILY_TARGETS) payload[field] = 0;
-  payload["calls_made"] = payload["clients_called"] ?? existing?.clients_called ?? 0;
+  payload["calls_made"] =
+    draft["calls_made"] === "" || draft["calls_made"] === undefined
+      ? (existing?.calls_made ?? 0)
+      : draft["calls_made"];
   payload["proposals_sent"] = payload["proposals_shared"] ?? existing?.proposals_shared ?? 0;
   payload["source_meta"] = { ...sourceMeta(existing), fields: [...fields] };
   return payload;

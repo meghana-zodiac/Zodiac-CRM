@@ -14,6 +14,7 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to}>{children}</a>
   ),
 }));
+vi.mock("./calendar-performance", () => ({ CalendarPerformance: () => null }));
 vi.mock("./record-dialog", () => ({ RecordDialog: () => null }));
 vi.mock("./client-details", () => ({ ClientDetails: () => null }));
 vi.mock("./eod-module", () => ({ EodModule: () => null }));
@@ -92,7 +93,7 @@ describe("performance screens", () => {
   it("renders the daily screen without showing another executive's selector option", () => {
     const html = renderToStaticMarkup(<DailyPerformanceModule />);
     expect(html).toContain("Update performance");
-    expect(html).toContain("No report recorded");
+    expect(html).toContain("No manual report");
     expect(html).not.toContain("debarati d");
   });
   it("scopes company rows to the executive even if a broader result is supplied", () => {

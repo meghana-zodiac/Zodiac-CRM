@@ -11,7 +11,9 @@ type Input = {
   viewer: Member | undefined;
   ownerFilter: string;
   deals: Pick<Deal, "owner_name" | "stage" | "amount">[];
-  activities: Pick<Activity, "owner_name" | "activity_type" | "status" | "due_date">[];
+  activities: (Pick<Activity, "owner_name" | "activity_type" | "status" | "due_date"> & {
+    meeting_outcome?: string | null;
+  })[];
   trainingRequests: Pick<TrainingRequest, "owner_name" | "status">[];
   isToday: (date: string | null) => boolean;
 };
@@ -34,6 +36,7 @@ export function buildBdTeamPerformance(input: Input) {
         (activity) =>
           activity.activity_type === "Meeting" &&
           activity.status !== "Completed" &&
+          !["Cancelled", "Rescheduled"].includes(activity.meeting_outcome ?? "") &&
           owned(activity.owner_name),
       );
       return {
