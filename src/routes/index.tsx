@@ -78,7 +78,10 @@ function HomePage() {
     (request) => request.status !== "Completed & Invoiced",
   );
   const meetingsToday = activityList.filter(
-    (activity) => activity.activity_type === "Meeting" && isToday(activity.due_date),
+    (activity) =>
+      activity.activity_type === "Meeting" &&
+      isToday(activity.due_date) &&
+      !["Cancelled", "Rescheduled"].includes(activity.meeting_outcome ?? ""),
   );
   const ownerSummary = buildBdTeamPerformance({
     members: teamMembers.data ?? [],

@@ -8,6 +8,33 @@ export type Database = {
   };
   public: {
     Tables: {
+      proposal_shares: {
+        Row: {
+          id: string;
+          account_id: string;
+          owner_name: string;
+          shared_on: string;
+          source: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          owner_name: string;
+          shared_on: string;
+          source: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          account_id?: string;
+          owner_name?: string;
+          shared_on?: string;
+          source?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       client_contracts: {
         Row: {
           id: string;
@@ -341,6 +368,7 @@ export type Database = {
       };
       accounts: {
         Row: {
+          onboarded_on: string | null;
           email_addresses: string[];
           priority: string | null;
           notes: string | null;
@@ -360,6 +388,7 @@ export type Database = {
           website: string | null;
         };
         Insert: {
+          onboarded_on?: string | null;
           email_addresses?: string[];
           priority?: string | null;
           notes?: string | null;
@@ -379,6 +408,7 @@ export type Database = {
           website?: string | null;
         };
         Update: {
+          onboarded_on?: string | null;
           email_addresses?: string[];
           priority?: string | null;
           notes?: string | null;
@@ -401,6 +431,11 @@ export type Database = {
       };
       activities: {
         Row: {
+          calendar_event_id: string | null;
+          calendar_user_id: string | null;
+          meeting_outcome: string | null;
+          meeting_mode: string | null;
+          meeting_held_on: string | null;
           activity_type: Database["public"]["Enums"]["activity_type"];
           completed_at: string | null;
           created_at: string;
@@ -419,6 +454,11 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          calendar_event_id?: string | null;
+          calendar_user_id?: string | null;
+          meeting_outcome?: string | null;
+          meeting_mode?: string | null;
+          meeting_held_on?: string | null;
           activity_type?: Database["public"]["Enums"]["activity_type"];
           completed_at?: string | null;
           created_at?: string;
@@ -437,6 +477,11 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          calendar_event_id?: string | null;
+          calendar_user_id?: string | null;
+          meeting_outcome?: string | null;
+          meeting_mode?: string | null;
+          meeting_held_on?: string | null;
           activity_type?: Database["public"]["Enums"]["activity_type"];
           completed_at?: string | null;
           created_at?: string;
@@ -859,6 +904,8 @@ export type Database = {
       };
       leads: {
         Row: {
+          performance_imported: boolean;
+          converted_account_id: string | null;
           ceipal_contact_synced_at: string | null;
           ceipal_id: string | null;
           ceipal_last_synced_at: string | null;
@@ -902,6 +949,8 @@ export type Database = {
           work_experience: string | null;
         };
         Insert: {
+          performance_imported?: boolean;
+          converted_account_id?: string | null;
           ceipal_contact_synced_at?: string | null;
           ceipal_id?: string | null;
           ceipal_last_synced_at?: string | null;
@@ -946,6 +995,8 @@ export type Database = {
           work_experience?: string | null;
         };
         Update: {
+          performance_imported?: boolean;
+          converted_account_id?: string | null;
           ceipal_contact_synced_at?: string | null;
           ceipal_id?: string | null;
           ceipal_last_synced_at?: string | null;
@@ -1321,6 +1372,22 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      performance_access: { Args: Record<PropertyKey, never>; Returns: boolean };
+      record_proposal_share: { Args: { p_account: string; p_date: string }; Returns: undefined };
+      convert_lead_to_client: { Args: { p_lead: string; p_onboarded: string }; Returns: string };
+      create_client_group_with_onboarding: {
+        Args: { p_client: Json; p_contract?: Json | null; p_contacts?: Json };
+        Returns: string;
+      };
+      performance_auto_counts: {
+        Args: { p_start: string; p_end: string };
+        Returns: { owner_name: string; event_date: string; metrics: Json }[];
+      };
+      save_calendar_meetings: { Args: { p_events: Json }; Returns: number };
+      confirm_calendar_meeting: {
+        Args: { p_id: string; p_outcome: string; p_mode?: string | null };
+        Returns: undefined;
+      };
       create_client_group: {
         Args: { p_client: Json; p_contract: Json; p_contacts: Json };
         Returns: string;

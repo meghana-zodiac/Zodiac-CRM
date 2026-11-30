@@ -1,3 +1,5 @@
+import { matchesCrmOwner } from "@/lib/crm-owner";
+import { ClientPerformanceActions } from "./client-performance-actions";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -329,8 +331,7 @@ export function ClientDetails({
   const owner = contract?.owner_name ?? account.owner_name ?? "";
   const canEdit =
     member &&
-    (member.access_role === "primary_admin" ||
-      member.display_name.trim().toLowerCase() === owner.trim().toLowerCase());
+    (member.access_role === "primary_admin" || matchesCrmOwner(member.display_name, owner));
   const terms = commercialTerms(contract?.terms ?? null);
   const linkedContacts = contacts.filter((contact) => contact.account_id === account.id);
   return (
@@ -354,6 +355,7 @@ export function ClientDetails({
       {account.email_addresses?.length ? (
         <p className="mt-1 break-all text-sm">{account.email_addresses.join(" · ")}</p>
       ) : null}
+      <ClientPerformanceActions key={account.id} account={account} canEdit={Boolean(canEdit)} />
       <Tabs defaultValue={linkedContacts.length ? "contacts" : "contract"} className="mt-4">
         <TabsList className="flex h-auto flex-wrap justify-start">
           <TabsTrigger value="overview">Overview</TabsTrigger>

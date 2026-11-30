@@ -62,11 +62,9 @@ function callDetails(value: unknown) {
 function taskContactDetails(value: unknown) {
   const details = callDetails(value);
   if (!details) return null;
-  const phones = [
-    details.contact_phone,
-    details.contact_phone_2,
-    details.contact_landline,
-  ].filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+  const phones = [details.contact_phone, details.contact_phone_2, details.contact_landline].filter(
+    (item): item is string => typeof item === "string" && Boolean(item.trim()),
+  );
   const emails = [details.contact_email, details.contact_email_2].filter(
     (item): item is string => typeof item === "string" && Boolean(item.trim()),
   );
@@ -121,7 +119,10 @@ export function ActivityModule({
   });
 
   const all = (activities.data ?? []).filter(
-    (activity) => activity.activity_type === type && ownerMatches(ownerFilter, activity.owner_name),
+    (activity) =>
+      activity.activity_type === type &&
+      ownerMatches(ownerFilter, activity.owner_name) &&
+      !["Cancelled", "Rescheduled"].includes(activity.meeting_outcome ?? ""),
   );
 
   const toggleComplete = useMutation({
@@ -160,60 +161,58 @@ export function ActivityModule({
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     const filtered = all.filter((activity) => {
-        if (statusFilter !== "all" && activity.status !== statusFilter) return false;
-        if (type === "Task") {
-          const group = dueGroup(activity);
-          if (dueFilter === "open" && group === "completed") return false;
-          if (dueFilter !== "all" && dueFilter !== "open" && group !== dueFilter) return false;
+      if (statusFilter !== "all" && activity.status !== statusFilter) return false;
+      if (type === "Task") {
+        const group = dueGroup(activity);
+        if (dueFilter === "open" && group === "completed") return false;
+        if (dueFilter !== "all" && dueFilter !== "open" && group !== dueFilter) return false;
 
-          if (dateView !== "all") {
-            if (!activity.due_date) return false;
-            const due = new Date(activity.due_date);
-            const today = startOfToday();
+        if (dateView !== "all") {
+          if (!activity.due_date) return false;
+          const due = new Date(activity.due_date);
+          const today = startOfToday();
 
-            if (dateView === "today") {
-              const tomorrow = new Date(today);
-              tomorrow.setDate(tomorrow.getDate() + 1);
-              if (due < today || due >= tomorrow) return false;
-            }
+          if (dateView === "today") {
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            if (due < today || due >= tomorrow) return false;
+          }
 
-            if (dateView === "week") {
-              const weekStart = new Date(today);
-              const daysSinceMonday = (weekStart.getDay() + 6) % 7;
-              weekStart.setDate(weekStart.getDate() - daysSinceMonday);
-              const weekEnd = new Date(weekStart);
-              weekEnd.setDate(weekEnd.getDate() + 7);
-              if (due < weekStart || due >= weekEnd) return false;
-            }
+          if (dateView === "week") {
+            const weekStart = new Date(today);
+            const daysSinceMonday = (weekStart.getDay() + 6) % 7;
+            weekStart.setDate(weekStart.getDate() - daysSinceMonday);
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekEnd.getDate() + 7);
+            if (due < weekStart || due >= weekEnd) return false;
+          }
 
-            if (dateView === "month") {
-              const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-              const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-              if (due < monthStart || due >= monthEnd) return false;
-            }
+          if (dateView === "month") {
+            const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+            const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+            if (due < monthStart || due >= monthEnd) return false;
+          }
 
-            if (dateView === "custom") {
-              const from = customDateFrom
-                ? new Date(`${customDateFrom}T00:00:00`)
-                : null;
-              const to = customDateTo ? new Date(`${customDateTo}T00:00:00`) : null;
-              if (to) to.setDate(to.getDate() + 1);
-              if (from && due < from) return false;
-              if (to && due >= to) return false;
-            }
+          if (dateView === "custom") {
+            const from = customDateFrom ? new Date(`${customDateFrom}T00:00:00`) : null;
+            const to = customDateTo ? new Date(`${customDateTo}T00:00:00`) : null;
+            if (to) to.setDate(to.getDate() + 1);
+            if (from && due < from) return false;
+            if (to && due >= to) return false;
           }
         }
-        if (!term) return true;
-        return [
-          activity.title,
-          activity.notes,
-          activity.owner_name,
-          activity.related_to_type,
-          JSON.stringify(activity.service_details),
-        ]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(term));
-      });
+      }
+      if (!term) return true;
+      return [
+        activity.title,
+        activity.notes,
+        activity.owner_name,
+        activity.related_to_type,
+        JSON.stringify(activity.service_details),
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term));
+    });
 
     return type === "Task" ? filtered.sort(compareActivityDates) : filtered;
   }, [
@@ -356,7 +355,7 @@ export function ActivityModule({
                   className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
                 />
               </label>
-              {(customDateFrom || customDateTo) ? (
+              {customDateFrom || customDateTo ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -602,7 +601,7 @@ export function ActivityModule({
             owner_name:
               type === "Task"
                 ? ownerFilter === "all"
-                  ? currentMember?.display_name ?? ""
+                  ? (currentMember?.display_name ?? "")
                   : ownerFilter
                 : activeRep,
           }

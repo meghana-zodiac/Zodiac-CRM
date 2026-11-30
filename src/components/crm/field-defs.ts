@@ -151,6 +151,7 @@ export const serviceDetailFields = (dependsOn: string): FieldDef[] => [
 
 export const accountFields: FieldDef[] = [
   { name: "name", label: "Client name", required: true },
+  { name: "onboarded_on", label: "Confirmed onboarding date", type: "date" },
   { name: "priority", label: "Priority", type: "select", options: opts(LEAD_PRIORITIES) },
   { name: "industry", label: "Industry" },
   { name: "client_type", label: "Engagement type", type: "select", options: opts(CLIENT_TYPES) },
@@ -395,6 +396,17 @@ export const activityFields = (
     required: true,
     defaultValue: "Pending",
     options: opts(ACTIVITY_STATUSES),
+  },
+  {
+    name: "meeting_mode",
+    label: "Meeting type",
+    type: "select",
+    options: [
+      { value: "virtual", label: "Video / online" },
+      { value: "in_person", label: "In person" },
+    ],
+    dependsOn: "activity_type",
+    showWhen: ["Meeting"],
   },
   { name: "due_date", label: "Date & time", type: "datetime" },
   {

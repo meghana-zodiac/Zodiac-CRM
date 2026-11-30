@@ -321,9 +321,10 @@ export const syncCeipalLeads = createServerFn({ method: "POST" })
           .filter((lead): lead is NonNullable<typeof lead> => lead !== null);
 
         if (leads.length > 0) {
-          const { error } = await context.supabase
-            .from("leads")
-            .upsert(leads, { onConflict: "ceipal_id" });
+          const { error } = await context.supabase.from("leads").upsert(
+            leads.map((lead) => ({ ...lead, performance_imported: true })),
+            { onConflict: "ceipal_id" },
+          );
           if (error) throw new Error(`Could not save CEIPAL leads: ${error.message}`);
           synced += leads.length;
         }
