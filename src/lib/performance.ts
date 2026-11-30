@@ -331,3 +331,13 @@ export async function savePerformanceMonthly(
 export function samePerformanceOwner(owner: string, label: string | null) {
   return matchesCrmOwner(owner, label);
 }
+
+export function mergeCompanyServices(...values: (string | null | undefined)[]) {
+  const seen = new Map<string, string>();
+  for (const value of values)
+    for (const service of (value ?? "").split(" · ")) {
+      const name = service.trim();
+      if (name && name !== "—") seen.set(name.toLowerCase(), name);
+    }
+  return [...seen.values()].join(" · ") || "—";
+}

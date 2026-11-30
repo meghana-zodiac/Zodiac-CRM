@@ -39,6 +39,7 @@ import {
   dailyPerformanceQuery,
   latestImportedReportQuery,
   sumDaily,
+  mergeCompanyServices,
   monthlyPerformanceQuery,
   performanceActivityQuery,
   recordedValue,
@@ -171,7 +172,14 @@ function usePeople(extra: string[] = []) {
     .filter((m) => m.active && m.access_status === "approved" && m.access_role === "bd_member")
     .map((m) => m.display_name);
   const names = identity.isAdmin
-    ? monthlyPeople([], [...active, ...extra])
+    ? monthlyPeople(
+        [],
+        [
+          ...active,
+          ...extra,
+          ...((profiles.data ?? []).some((m) => m.display_name === owner) ? [owner] : []),
+        ],
+      )
     : identity.member
       ? [identity.member.display_name]
       : [];
@@ -575,7 +583,7 @@ export function TeamPerformanceModule() {
         key,
         name: c.name,
         owner: r.team_member,
-        service: c.service,
+        service: mergeCompanyServices(companies.get(key)?.service, c.service),
         industry: c.industry,
         recruiter: c.recruiter,
         stage: c.stage,
@@ -594,7 +602,7 @@ export function TeamPerformanceModule() {
           key,
           name: l.company_name,
           owner: l.owner_name ?? "Unassigned",
-          service: l.service_interest ?? "—",
+          service: mergeCompanyServices(companies.get(key)?.service, l.service_interest),
           industry: l.industry ?? "—",
           recruiter: "—",
           stage: l.status,
@@ -610,7 +618,7 @@ export function TeamPerformanceModule() {
         key,
         name: a.name,
         owner: a.owner_name ?? "Unassigned",
-        service: a.client_type ?? "—",
+        service: mergeCompanyServices(companies.get(key)?.service, a.client_type),
         industry: a.industry ?? "—",
         recruiter: c?.recruiter ?? "—",
         stage: c?.activity_status ?? "Client",
