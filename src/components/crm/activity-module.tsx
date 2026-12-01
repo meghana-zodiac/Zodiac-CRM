@@ -97,16 +97,11 @@ export function ActivityModule({
   const [dateView, setDateView] = useState<DateView>("all");
   const [customDateFrom, setCustomDateFrom] = useState("");
   const [customDateTo, setCustomDateTo] = useState("");
-  const { owner: ownerFilter, setOwner } = useOwnerScope();
+  const { owner: ownerFilter } = useOwnerScope();
   const teamMembers = useQuery({ ...bdTeamMembersQuery(), enabled: type === "Task" });
   const userEmail = useQuery({ ...currentUserEmailQuery(), enabled: type === "Task" });
   const currentMember = teamMembers.data?.find(
     (member) => member.email.toLowerCase() === userEmail.data,
-  );
-  const canViewAllTasks = Boolean(
-    currentMember?.active &&
-    currentMember.access_status === "approved" &&
-    currentMember.access_role === "primary_admin",
   );
   const [activeRep, setActiveRep] = useState<string>("");
   const [editing, setEditing] = useState<Activity | null>(null);
@@ -252,16 +247,14 @@ export function ActivityModule({
         onToggleFilters={() => setShowFilters((prev) => !prev)}
         action={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            {type !== "Task" || currentMember ? (
+            {type !== "Task" ? (
               <OwnerFilter
-                label={type === "Task" ? "View tasks for" : "Logging as"}
-                value={type === "Task" ? ownerFilter : activeRep}
-                allowAll={type === "Task" && canViewAllTasks}
-                onChange={type === "Task" ? setOwner : setActiveRep}
+                label="Logging as"
+                value={activeRep}
+                allowAll={false}
+                onChange={setActiveRep}
               />
-            ) : (
-              <span className="text-xs text-muted-foreground">Loading task view…</span>
-            )}
+            ) : null}
             <Button
               size="sm"
               disabled={type === "Task" && !currentMember}
