@@ -566,6 +566,7 @@ export function CrmShell({
         </header>
 
         <UpdateBanner />
+        <CallDraftRecovery onResume={setReviewCall} />
 
         {pathname !== "/usage" && pathname !== "/calls" ? (
           <GlobalOwnerTabs
@@ -613,7 +614,6 @@ export function CrmShell({
         </button>
       </nav>
 
-      <CallDraftRecovery onResume={setReviewCall} />
       {reviewCall ? (
         <CallUpdateDialog
           key={reviewCall.id}
