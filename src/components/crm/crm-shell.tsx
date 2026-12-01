@@ -1,3 +1,4 @@
+import { CallDraftRecovery } from "./call-draft-recovery";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -612,6 +613,7 @@ export function CrmShell({
         </button>
       </nav>
 
+      <CallDraftRecovery onResume={setReviewCall} />
       {reviewCall ? (
         <CallUpdateDialog
           key={reviewCall.id}
