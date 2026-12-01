@@ -649,7 +649,7 @@ export function TeamPerformanceModule() {
   const companyRows = [...companies.values()].filter(
     (c) =>
       !search.trim() ||
-      [c.name, c.owner, c.service, c.industry, c.recruiter, c.stage].some((s) =>
+      [c.name, c.owner, c.industry, c.recruiter, c.stage].some((s) =>
         s.toLowerCase().includes(search.trim().toLowerCase()),
       ),
   );
@@ -830,7 +830,7 @@ export function TeamPerformanceModule() {
           <table className="w-full">
             <thead>
               <tr>
-                {["Company / owner", "Service / industry", "Stage", "Recruiter", "Source"].map(
+                {["Company / owner", "Industry", "Stage", "Recruiter", "Source"].map(
                   (s) => (
                     <th className={th} key={s}>
                       {s}
@@ -855,10 +855,7 @@ export function TeamPerformanceModule() {
                     )}
                     <p className="text-xs text-muted-foreground">{c.owner}</p>
                   </td>
-                  <td className={td}>
-                    {c.service}
-                    <p className="text-xs text-muted-foreground">{c.industry}</p>
-                  </td>
+                  <td className={td}>{c.industry}</td>
                   <td className={td}>{c.stage}</td>
                   <td className={td}>{c.recruiter}</td>
                   <td className={td}>
