@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ admin: false }));
+const state = vi.hoisted(() => ({ admin: false, globalOwner: "all" }));
 vi.mock("./use-crm-identity", () => ({
   useCrmIdentity: () => ({
     isAdmin: state.admin,
@@ -8,7 +8,9 @@ vi.mock("./use-crm-identity", () => ({
     member: { display_name: "Edward D", access_role: state.admin ? "primary_admin" : "bd_member" },
   }),
 }));
-vi.mock("./owner-filter", () => ({ useOwnerScope: () => ({ owner: "all", setOwner: vi.fn() }) }));
+vi.mock("./owner-filter", () => ({
+  useOwnerScope: () => ({ owner: state.globalOwner, setOwner: vi.fn() }),
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a href={to}>{children}</a>
@@ -36,6 +38,24 @@ vi.mock("@tanstack/react-query", () => ({
       bd_team_members: [
         { display_name: owner, active: true, access_status: "approved", access_role: "bd_member" },
         { display_name: other, active: true, access_status: "approved", access_role: "bd_member" },
+        {
+          display_name: "Nuzhat K",
+          active: true,
+          access_status: "approved",
+          access_role: "bd_member",
+        },
+        {
+          display_name: "Meghana M",
+          active: true,
+          access_status: "approved",
+          access_role: "primary_admin",
+        },
+        {
+          display_name: "Preetam Sanil",
+          active: true,
+          access_status: "approved",
+          access_role: "primary_admin",
+        },
       ],
       "performance-monthly": [
         {
@@ -59,7 +79,14 @@ vi.mock("@tanstack/react-query", () => ({
           source_meta: {},
         },
       ],
-      "performance-daily": [],
+      "performance-daily": [
+        {
+          team_member: "Meghana M",
+          date: month.slice(0, 7) + "-01",
+          proposals_shared: 987654,
+          source_meta: {},
+        },
+      ],
       "performance-imported-history": null,
       "performance-activity": { leadsAdded: 2, callsStarted: 3, activities: [] },
       leads: [
@@ -72,7 +99,7 @@ vi.mock("@tanstack/react-query", () => ({
         },
         { id: "other", company_name: "Secret other company", owner_name: other, status: "New" },
       ],
-      accounts: [],
+      accounts: [{ id: "admin-client", name: "Admin-only company", owner_name: "Meghana M" }],
       "client-contracts": [],
       contacts: [],
     };
@@ -89,6 +116,7 @@ import { DailyPerformanceModule, TeamPerformanceModule } from "./performance-mod
 describe("performance screens", () => {
   beforeEach(() => {
     state.admin = false;
+    state.globalOwner = "all";
   });
   it("renders the daily screen without showing another executive's selector option", () => {
     const html = renderToStaticMarkup(<DailyPerformanceModule />);
@@ -107,5 +135,18 @@ describe("performance screens", () => {
     expect(html).toContain("Secret other company");
     expect(html).toContain("All members");
     expect(html).not.toContain("Total CAG");
+    expect(html).not.toContain("Meghana M");
+    expect(html).not.toContain("Preetam Sanil");
+    expect(html).not.toContain("Admin-only company");
+    expect(html).not.toContain("987654");
+    expect(html).toContain("Nuzhat K");
+  });
+  it("ignores a previously saved admin filter on performance pages", () => {
+    state.admin = true;
+    state.globalOwner = "Meghana M";
+    const html = renderToStaticMarkup(<TeamPerformanceModule />);
+    expect(html).toContain("Own company");
+    expect(html).toContain("Secret other company");
+    expect(html).not.toContain("Admin-only company");
   });
 });

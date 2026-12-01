@@ -51,7 +51,6 @@ import {
   performanceActivityQuery,
   recordedValue,
   sourceMeta,
-  monthlyPeople,
   sumRecorded,
   samePerformanceOwner,
   savePerformanceDaily,
@@ -171,7 +170,7 @@ function NumericFields({
     </div>
   );
 }
-function usePeople(extra: string[] = []) {
+function usePeople() {
   const identity = useCrmIdentity();
   const profiles = useQuery(bdTeamMembersQuery());
   const { owner, setOwner } = useOwnerScope();
@@ -179,18 +178,11 @@ function usePeople(extra: string[] = []) {
     .filter((m) => m.active && m.access_status === "approved" && m.access_role === "bd_member")
     .map((m) => m.display_name);
   const names = identity.isAdmin
-    ? monthlyPeople(
-        [],
-        [
-          ...active,
-          ...extra,
-          ...((profiles.data ?? []).some((m) => m.display_name === owner) ? [owner] : []),
-        ],
-      )
-    : identity.member
+    ? active
+    : identity.member && active.includes(identity.member.display_name)
       ? [identity.member.display_name]
       : [];
-  return { ...identity, globalOwner: owner, setOwner, names, activeNames: active };
+  return { ...identity, globalOwner: owner, setOwner, names };
 }
 function DailyEditor({
   existing,
@@ -264,7 +256,7 @@ export function DailyPerformanceModule() {
   const month = date.slice(0, 7);
   const entries = useQuery(dailyPerformanceQuery(month));
   const automatic = useQuery(automaticPerformanceQuery(month));
-  const people = usePeople((entries.data ?? []).map((r) => r.team_member));
+  const people = usePeople();
   const [editing, setEditing] = useState(false);
   const owner =
     people.globalOwner !== "all" && people.names.includes(people.globalOwner)
@@ -570,12 +562,11 @@ export function TeamPerformanceModule() {
   const [month, setMonth] = useState(() => performanceToday().slice(0, 7));
   const [ytd, setYtd] = useState(false);
   const monthly = useQuery(monthlyPerformanceQuery());
-  const people = usePeople((monthly.data ?? []).map((r) => r.team_member));
-  const [archivedOwner, setArchivedOwner] = useState<{ name: string; scope: string } | null>(null);
+  const people = usePeople();
   const owner = people.isAdmin
-    ? archivedOwner?.scope === people.globalOwner
-      ? archivedOwner.name
-      : people.globalOwner
+    ? people.names.includes(people.globalOwner)
+      ? people.globalOwner
+      : "all"
     : (people.member?.display_name ?? "");
   const [editOwner, setEditOwner] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -590,16 +581,18 @@ export function TeamPerformanceModule() {
   const daily = useQuery(dailyPerformanceQuery(month, ytd));
   const automatic = useQuery(automaticPerformanceQuery(month, ytd));
   const bounds = periodRange(month, ytd);
+  const isBdOwner = (label: string | null) =>
+    people.names.some((name) => samePerformanceOwner(name, label));
   const rows = (monthly.data ?? []).filter(
     (r) =>
-      r.team_member !== "Total CAG" &&
+      isBdOwner(r.team_member) &&
       r.month >= bounds.start &&
       r.month <= bounds.end &&
       samePerformanceOwner(owner, r.team_member),
   );
   const scopedNames = people.names.filter((n) => samePerformanceOwner(owner, n));
-  const dailyRows = resolvedDays(daily.data ?? [], automatic.data ?? []).filter((r) =>
-    samePerformanceOwner(owner, r.owner),
+  const dailyRows = resolvedDays(daily.data ?? [], automatic.data ?? []).filter(
+    (r) => isBdOwner(r.owner) && samePerformanceOwner(owner, r.owner),
   );
   const companies = new Map<string, CompanyRow>();
   // Historical rows are context. Matching current records take precedence rather than duplicating companies.
@@ -622,7 +615,7 @@ export function TeamPerformanceModule() {
     for (const c of sourceMeta(r).companies ?? [])
       if (c.stage === "Onboarded") onboarded.set(companyKey(c.name, r.team_member), c);
   for (const l of leads.data ?? [])
-    if (samePerformanceOwner(owner, l.owner_name)) {
+    if (isBdOwner(l.owner_name) && samePerformanceOwner(owner, l.owner_name)) {
       const key = companyKey(l.company_name, l.owner_name ?? "");
       if (!companies.has(key) || !companies.get(key)?.lead)
         companies.set(key, {
@@ -638,7 +631,7 @@ export function TeamPerformanceModule() {
         });
     }
   for (const a of accounts.data ?? [])
-    if (samePerformanceOwner(owner, a.owner_name)) {
+    if (isBdOwner(a.owner_name) && samePerformanceOwner(owner, a.owner_name)) {
       const c = contracts.data?.find((c) => c.account_id === a.id);
       const key = companyKey(a.name, a.owner_name ?? "");
       companies.set(key, {
@@ -674,14 +667,7 @@ export function TeamPerformanceModule() {
             className={control}
             value={owner}
             onChange={(e) => {
-              const value = e.target.value;
-              if (value === "all" || people.activeNames.includes(value)) {
-                setArchivedOwner(null);
-                people.setOwner(value);
-              } else {
-                people.setOwner("all");
-                setArchivedOwner({ name: value, scope: "all" });
-              }
+              people.setOwner(e.target.value);
               setShown(40);
             }}
           >
