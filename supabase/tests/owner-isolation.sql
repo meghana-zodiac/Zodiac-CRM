@@ -66,7 +66,8 @@ for member in select * from isolation_members where display_name in ('Edward D',
    label:=case when fixture.tbl='call_logs' then 'rep_name' when fixture.tbl in ('poa_entries','kra_targets','cag_monthly_summary') then 'team_member' else 'owner_name' end;
    execute format('update public.%I set %I=%I where id=$1',fixture.tbl,label,label) using fixture.id;
    get diagnostics n=row_count;
-   if fixture.owner_label=member.display_name and n<>1 then raise exception 'Own update failed: % / %',member.display_name,fixture.tbl; end if;
+   -- KRA targets became admin-write-only when performance reporting was added.
+   if fixture.owner_label=member.display_name and n<>(case when fixture.tbl='kra_targets' then 0 else 1 end) then raise exception 'Own update failed: % / %',member.display_name,fixture.tbl; end if;
    if fixture.owner_label<>member.display_name and n<>0 then raise exception 'Cross-user update allowed: % / %',member.display_name,fixture.tbl; end if;
   end loop;
   -- An employee cannot make one of their rows belong to another member.
