@@ -128,6 +128,20 @@ describe("call updates", () => {
     });
   });
 
+  it("retains the lead link when a draft is resumed after reload", async () => {
+    await saveCallUpdates(
+      { ...call, relatedId: "lead-one", relatedType: "Lead" },
+      { ...input, outcome: "Interested" },
+    );
+    expect(database.activities.get("call-1")).toMatchObject({
+      related_to_id: "lead-one",
+      related_to_type: "Lead",
+      service_details: { outcome: "Interested" },
+    });
+    expect(database.logWrites).not.toHaveBeenCalled();
+    expect(database.log.duration_seconds).toBeNull();
+  });
+
   it("retries partial follow-up saves using the existing task ID even after reopening", async () => {
     database.failTask = true;
     const scheduled = { ...input, followUpAt: "2026-11-14T06:00:00Z" };
@@ -146,14 +160,14 @@ describe("call updates", () => {
     expect(database.activities.get("followup-1")?.["status"]).toBe("Completed");
   });
 
-  it("removes only this call's follow-up when its date is cleared", async () => {
+  it("preserves saved tasks when a follow-up date is cleared", async () => {
     await saveCallUpdates(call, { ...input, followUpAt: "2026-11-14T06:00:00Z" });
     database.activities.set("unrelated", {
       id: "unrelated",
       service_details: { call_log_id: "another-call" },
     });
     await saveCallUpdates(call, input);
-    expect(database.activities.has("followup-1")).toBe(false);
+    expect(database.activities.has("followup-1")).toBe(true);
     expect(database.activities.has("unrelated")).toBe(true);
   });
 

@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { CALL_STATUSES, CALL_STATUS_STYLE, isCallStatus } from "@/lib/call-status";
+import { readCallDrafts, writeCallDraft, removeCallDraft } from "@/lib/call-drafts";
+import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,18 +18,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { callDetails, detailText, saveCallUpdates, type ReviewCall } from "@/lib/call-updates";
 
-const outcomes = [
-  "Not recorded",
-  "Connected",
-  "Connected to HR",
-  "Connected to Receptionist",
-  "Unanswered",
-  "Busy",
-  "Switched Off",
-  "Wrong Number",
-  "Call Back Later",
-  "Cancelled",
-];
 const nextActions = [
   "Call Again",
   "Send Proposal",
@@ -44,9 +35,7 @@ function localDateTime(iso: string) {
 
 export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [outcome, setOutcome] = useState(
-    () => detailText(call.activity, "outcome") || "Not recorded",
-  );
+  const [outcome, setOutcome] = useState(() => detailText(call.activity, "outcome") || "");
   const [isFollowUp, setIsFollowUp] = useState(
     () => callDetails(call.activity?.service_details ?? null)["is_follow_up"] === true,
   );
@@ -59,19 +48,92 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
     localDateTime(detailText(call.activity, "follow_up_at")),
   );
   const [followUpId] = useState(() => crypto.randomUUID());
-  const save = useMutation({
-    mutationFn: () =>
-      saveCallUpdates(call, {
+  const [draftCall, setDraftCall] = useState(call);
+  const [draftUser, setDraftUser] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftUnavailable, setDraftUnavailable] = useState(false);
+  const [draftFollowUpId, setDraftFollowUpId] = useState<string>(followUpId);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (!active) return;
+        if (!data.user) {
+          setDraftUnavailable(true);
+          setDraftReady(true);
+          return;
+        }
+        const userId = data.user.id;
+        const draft = readCallDrafts(userId).find((d) => d.call.id === call.id);
+        if (draft) {
+          setDraftCall({ ...draft.call, ...call });
+          setOutcome(draft.input.outcome);
+          setNotes(draft.input.notes);
+          setNextAction(draft.input.nextAction);
+          setPriority(draft.input.priority);
+          setFollowUpAt(draft.input.followUpAt);
+          setIsFollowUp(Boolean(draft.input.isFollowUp));
+          setDraftFollowUpId(draft.input.followUpId);
+        }
+        setDraftUser(userId);
+        setDraftReady(true);
+      })
+      .catch(() => {
+        if (active) {
+          setDraftUnavailable(true);
+          setDraftReady(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [call.id]);
+  useEffect(() => {
+    if (!draftReady) return;
+    setDraftUnavailable(
+      !writeCallDraft(draftUser, draftCall, {
         outcome,
         notes,
         nextAction,
         priority,
         followUpAt,
-        followUpId,
+        followUpId: draftFollowUpId,
+        isFollowUp,
+      }),
+    );
+  }, [
+    draftReady,
+    draftUser,
+    draftCall,
+    outcome,
+    notes,
+    nextAction,
+    priority,
+    followUpAt,
+    draftFollowUpId,
+    isFollowUp,
+  ]);
+  const save = useMutation({
+    mutationFn: () =>
+      saveCallUpdates(draftCall, {
+        outcome,
+        notes,
+        nextAction,
+        priority,
+        followUpAt,
+        followUpId: draftFollowUpId,
         isFollowUp,
       }),
     onSuccess: () => {
-      for (const key of ["call-logs", "call-log-updates", "activities", "performance-auto"]) {
+      removeCallDraft(draftUser, call.id);
+      for (const key of [
+        "call-logs",
+        "call-log-updates",
+        "activities",
+        "performance-auto",
+        "leads",
+      ]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast.success("Call updates saved");
@@ -102,7 +164,16 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
           }}
           className="space-y-4"
         >
-          <fieldset disabled={save.isPending} className="space-y-4">
+          {draftUnavailable ? (
+            <p role="alert" className="text-sm text-amber-800">
+              This browser could not keep a draft. Keep this form open until you save.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Unfinished updates are kept on this device until saved or discarded.
+            </p>
+          )}
+          <fieldset disabled={save.isPending || !draftReady} className="space-y-4">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -115,11 +186,17 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
               <Label htmlFor="call-update-outcome">Call outcome</Label>
               <select
                 id="call-update-outcome"
-                className={inputClass}
+                className={`${inputClass} ${isCallStatus(outcome) ? CALL_STATUS_STYLE[outcome].pill : ""}`}
                 value={outcome}
                 onChange={(event) => setOutcome(event.target.value)}
               >
-                {outcomes.map((value) => (
+                <option value="">Select status</option>
+                {outcome && !isCallStatus(outcome) ? (
+                  <option value={outcome} disabled>
+                    {outcome} (saved previously)
+                  </option>
+                ) : null}
+                {CALL_STATUSES.map((value) => (
                   <option key={value}>{value}</option>
                 ))}
               </select>
@@ -170,13 +247,24 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
                 value={followUpAt}
                 onChange={(event) => setFollowUpAt(event.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                Clearing this date keeps any existing task. Manage saved tasks from Tasks.
+              </p>
             </div>
           </fieldset>
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" disabled={save.isPending} onClick={onClose}>
-              Skip updates
+            <Button
+              type="button"
+              variant="outline"
+              disabled={save.isPending}
+              onClick={() => {
+                removeCallDraft(draftUser, call.id);
+                onClose();
+              }}
+            >
+              Discard draft
             </Button>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" disabled={save.isPending || !draftReady}>
               {save.isPending ? "Saving…" : "Save updates"}
             </Button>
           </DialogFooter>

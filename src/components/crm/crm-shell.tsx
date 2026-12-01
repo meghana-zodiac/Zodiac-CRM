@@ -1,3 +1,4 @@
+import { CallDraftRecovery } from "./call-draft-recovery";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -565,6 +566,7 @@ export function CrmShell({
         </header>
 
         <UpdateBanner />
+        <CallDraftRecovery onResume={setReviewCall} />
 
         {pathname !== "/usage" && pathname !== "/calls" ? (
           <GlobalOwnerTabs

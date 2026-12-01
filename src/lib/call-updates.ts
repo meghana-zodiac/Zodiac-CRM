@@ -9,6 +9,8 @@ export type ReviewCall = {
   phone: string;
   startedAt: number;
   returnedAt?: number;
+  relatedId?: string;
+  relatedType?: string;
   attempt?: CallLogAttempt;
   activity?: CallUpdateActivity;
 };
@@ -64,8 +66,9 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
     .maybeSingle();
   if (existingError) throw new Error(existingError.message);
   const previous = callDetails(existing?.service_details ?? null);
-  const relatedType = call.attempt?.relatedType ?? existing?.related_to_type ?? null;
-  const relatedId = call.attempt?.relatedId ?? existing?.related_to_id ?? null;
+  const relatedType =
+    call.attempt?.relatedType ?? call.relatedType ?? existing?.related_to_type ?? null;
+  const relatedId = call.attempt?.relatedId ?? call.relatedId ?? existing?.related_to_id ?? null;
   const previousFollowUpId = detailText(existing ?? undefined, "follow_up_activity_id");
   const followUpId = previousFollowUpId || input.followUpId;
   const details = {
@@ -128,18 +131,8 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
     if (followUpError) {
       throw new Error(`Call updates saved, but the follow-up failed: ${followUpError.message}`);
     }
-  } else if (previousFollowUpId) {
-    // Clearing the optional date removes only the follow-up belonging to this call.
-    const { error: removalError } = await supabase
-      .from("activities")
-      .delete()
-      .eq("id", previousFollowUpId)
-      .eq("service_details->>call_log_id", log.id);
-    if (removalError)
-      throw new Error(
-        `Call updates saved, but the follow-up could not be removed: ${removalError.message}`,
-      );
   }
+  // Clearing the optional date never deletes a saved task. Manage it explicitly in Tasks.
   // Do not write estimated elapsed time into the actual duration_seconds column.
 }
 

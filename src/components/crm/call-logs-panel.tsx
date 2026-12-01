@@ -5,6 +5,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { formatDateTime } from "@/lib/crm";
 import { bdTeamMembersQuery } from "@/lib/poa";
 import {
+  callDetails,
   callMatchesUser,
   callUpdatesQuery,
   callUserKey,
@@ -18,13 +19,17 @@ import { cn } from "@/lib/utils";
 
 export type CallLog = Tables<"call_logs">;
 
-function duration(log: CallLog) {
-  const seconds = log.duration_seconds;
+function duration(log: CallLog, activity?: ReviewCall["activity"]) {
+  const actual = log.duration_seconds;
+  const elapsed = callDetails(activity?.service_details ?? null)["elapsed_seconds"];
+  const estimated =
+    actual === null && typeof elapsed === "number" && Number.isFinite(elapsed) && elapsed >= 0;
+  const seconds = actual ?? (estimated ? Math.round(elapsed as number) : null);
   if (seconds === null) return "—";
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
   const value = minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
-  return log.call_type?.includes("Estimated elapsed") ? `Approx. ${value}` : value;
+  return estimated || log.call_type?.includes("Estimated elapsed") ? `Approx. ${value}` : value;
 }
 
 export function CallLogsPanel() {
@@ -182,7 +187,7 @@ export function CallLogsPanel() {
                   </span>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                  <span>Duration: {duration(log)}</span>
+                  <span>Duration: {duration(log, updatesByCall.get(log.id))}</span>
                   <span className="text-muted-foreground">{formatDateTime(log.created_at)}</span>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">
@@ -223,7 +228,9 @@ export function CallLogsPanel() {
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{log.phone_number ?? "—"}</td>
                     <td className="px-4 py-3">{log.call_type ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{duration(log)}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {duration(log, updatesByCall.get(log.id))}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {formatDateTime(log.created_at)}
                     </td>
