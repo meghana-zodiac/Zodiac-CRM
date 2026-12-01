@@ -567,7 +567,10 @@ export function CrmShell({
         <UpdateBanner />
 
         {pathname !== "/usage" && pathname !== "/calls" ? (
-          <GlobalOwnerTabs isAdmin={isAdmin} />
+          <GlobalOwnerTabs
+            isAdmin={isAdmin}
+            bdOnly={["/daily-performance", "/team-performance"].includes(pathname)}
+          />
         ) : null}
 
         <main key={pathname} className="crm-route-enter min-w-0 flex-1 pb-20 md:pb-0">

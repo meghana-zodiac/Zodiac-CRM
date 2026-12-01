@@ -35,16 +35,27 @@ export function useOwnerScope() {
   return context;
 }
 
-export function GlobalOwnerTabs({ isAdmin }: { isAdmin: boolean }) {
+export function GlobalOwnerTabs({
+  isAdmin,
+  bdOnly = false,
+}: {
+  isAdmin: boolean;
+  bdOnly?: boolean;
+}) {
   const { owner, setOwner } = useOwnerScope();
   const members = useQuery(bdTeamMembersQuery());
   const currentUserEmail = useQuery(currentUserEmailQuery());
   const names = useMemo(
     () =>
       (members.data ?? [])
-        .filter((member) => member.active && member.access_status === "approved")
+        .filter(
+          (member) =>
+            member.active &&
+            member.access_status === "approved" &&
+            (!bdOnly || member.access_role === "bd_member"),
+        )
         .map((member) => member.display_name),
-    [members.data],
+    [members.data, bdOnly],
   );
   const currentMember = useMemo(
     () =>
