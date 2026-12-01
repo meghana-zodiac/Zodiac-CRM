@@ -586,6 +586,7 @@ function LeadsPage() {
     },
     {
       header: "Current company",
+      moreDetails: true,
       width: 200,
       groupedHidden: true,
       className: "truncate px-3 py-2.5 font-medium text-foreground",
@@ -594,6 +595,7 @@ function LeadsPage() {
     },
     {
       header: "Industry",
+      moreDetails: true,
       width: 120,
       groupedHidden: true,
       className: "truncate px-3 py-2.5 text-muted-foreground",
@@ -602,6 +604,7 @@ function LeadsPage() {
     },
     {
       header: "Current location",
+      moreDetails: true,
       width: 140,
       groupedHidden: true,
       className: "truncate px-3 py-2.5 text-muted-foreground",
@@ -610,6 +613,7 @@ function LeadsPage() {
     },
     {
       header: "Country",
+      moreDetails: true,
       width: 120,
       className: "truncate px-3 py-2.5 text-muted-foreground",
       inlineEditable: true,
@@ -646,21 +650,6 @@ function LeadsPage() {
         ),
     },
     {
-      header: "Email ID",
-      width: 200,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
-        inlineCell(
-          row,
-          "email",
-          undefined,
-          false,
-          row.email ? gmailComposeUrl(row.email) : undefined,
-          "Compose email",
-        ),
-    },
-    {
       header: "Landline",
       width: 140,
       className: "truncate px-3 py-2.5 text-muted-foreground",
@@ -676,7 +665,23 @@ function LeadsPage() {
         ),
     },
     {
+      header: "Email ID",
+      width: 200,
+      className: "truncate px-3 py-2.5 text-muted-foreground",
+      inlineEditable: true,
+      render: (row) =>
+        inlineCell(
+          row,
+          "email",
+          undefined,
+          false,
+          row.email ? gmailComposeUrl(row.email) : undefined,
+          "Compose email",
+        ),
+    },
+    {
       header: "Date of birth",
+      moreDetails: true,
       width: 120,
       className: "truncate px-3 py-2.5 text-muted-foreground",
       inlineEditable: true,
@@ -684,18 +689,21 @@ function LeadsPage() {
     },
     {
       header: "Lead source",
+      moreDetails: true,
       width: 140,
       className: "truncate px-3 py-2.5 text-muted-foreground",
       render: (row) => row.source ?? "—",
     },
     {
       header: "Estimated value",
+      moreDetails: true,
       width: 120,
       className: "truncate px-3 py-2.5 text-muted-foreground",
       render: (row) => currency(row.estimated_value),
     },
     {
       header: "Owner",
+      moreDetails: true,
       width: 140,
       className: "truncate px-3 py-2.5 text-muted-foreground",
       render: (row) => row.owner_name ?? "—",
@@ -769,11 +777,6 @@ function LeadsPage() {
                   <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                     {row.company_name || "Company not specified"}
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {row.industry ? <span>{row.industry}</span> : null}
-                    {row.city ? <span>{row.city}</span> : null}
-                    {row.country ? <span>{leadCountryName(row.country)}</span> : null}
-                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <ConvertLeadButton lead={row} />
@@ -964,6 +967,10 @@ function LeadsPage() {
                     disabled={callStatusUpdate.isPending}
                     onChange={(status) => void updateCallStatus(row, status)}
                   />
+                  <div className="whitespace-pre-wrap break-words px-1 text-sm">
+                    <p className="mb-1 text-xs font-semibold text-muted-foreground">Notes</p>
+                    {inlineCell(row, "notes")}
+                  </div>
 
                   <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain">
                     {numbers.map(({ label, value }) => (

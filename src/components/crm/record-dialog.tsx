@@ -51,6 +51,8 @@ export type FieldDef = {
   defaultValue?: string;
   options?: { value: string; label: string }[];
   span?: 1 | 2;
+  /** Collapsed visually; still initialized, validated and saved with all other fields. */
+  moreDetails?: boolean;
   /** Only show this field when the field named here has one of `showWhen` values. */
   dependsOn?: string;
   showWhen?: readonly string[];
@@ -478,6 +480,13 @@ export function RecordDialog({
       const payload: Record<string, unknown> = {};
       for (const field of visibleFields) {
         const raw = values[field.name]?.trim() ?? "";
+        // Lead layout changes must not rewrite collapsed or otherwise unedited values.
+        if (
+          table === "leads" &&
+          record?.["id"] &&
+          raw === toInputValue(field.type ?? "text", readPath(record, field.name)).trim()
+        )
+          continue;
         if (raw === "") {
           if (field.name === "email_addresses" && (table === "accounts" || table === "contacts")) {
             writePath(payload, field.name, []);
@@ -507,7 +516,7 @@ export function RecordDialog({
         writePath(payload, path, value);
       }
       if (record?.["id"]) {
-        await updateRecord(table, String(record["id"]), payload);
+        if (Object.keys(payload).length) await updateRecord(table, String(record["id"]), payload);
       } else if (includesContract) {
         await createClientGroup(clientCreationId, payload, clientContacts);
       } else {
@@ -528,6 +537,104 @@ export function RecordDialog({
   const missingRequired = visibleFields.some(
     (field) => field.required && !(values[field.name] ?? "").trim(),
   );
+
+  const renderField = (field: FieldDef) => {
+    const type = field.type ?? "text";
+    return (
+      <Fragment key={field.name}>
+        {field.name === "contract.activity_status" ? (
+          <div className="border-t border-border pt-4 sm:col-span-2">
+            <h3 className="text-sm font-semibold">Contract Status (optional)</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Add these details now to save the client and contract together. Leave this section
+              empty to add them later.
+            </p>
+            {missingContractSelection ? (
+              <p className="mt-2 text-xs text-destructive">
+                Choose a BD owner and client activity status to save the contract details.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className={field.span === 2 || type === "textarea" ? "sm:col-span-2" : undefined}>
+          <Label
+            htmlFor={field.name}
+            className="mb-1.5 block text-xs font-medium text-muted-foreground"
+          >
+            {field.label}
+            {field.required ? <span className="text-destructive"> *</span> : null}
+          </Label>
+          {type === "select" ? (
+            <Select
+              value={values[field.name] || undefined}
+              onValueChange={(value) => setValues((prev) => ({ ...prev, [field.name]: value }))}
+            >
+              <SelectTrigger id={field.name}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {values[field.name] &&
+                !(field.options ?? []).some((option) => option.value === values[field.name]) ? (
+                  <SelectItem value={values[field.name]!} disabled>
+                    {values[field.name]} (saved previously)
+                  </SelectItem>
+                ) : null}
+                {(field.options ?? []).map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : type === "textarea" ? (
+            <Textarea
+              id={field.name}
+              rows={3}
+              value={values[field.name] ?? ""}
+              onChange={(event) =>
+                setValues((prev) => ({ ...prev, [field.name]: event.target.value }))
+              }
+            />
+          ) : (
+            <Input
+              id={field.name}
+              type={
+                type === "datetime"
+                  ? "datetime-local"
+                  : type === "number"
+                    ? "number"
+                    : type === "date"
+                      ? "date"
+                      : type
+              }
+              value={values[field.name] ?? ""}
+              onChange={(event) =>
+                setValues((prev) => ({ ...prev, [field.name]: event.target.value }))
+              }
+            />
+          )}
+          {field.name === "contract.terms" ? (
+            <div className="mt-2 rounded-md bg-muted/50 p-3 text-xs">
+              <p className="font-medium">Fee / pricing: {contractPreview.fee}</p>
+              <p className="mt-1">
+                Payment period:{" "}
+                {contractPreview.payment ? `${contractPreview.payment} days` : "Not recorded"}
+              </p>
+              <p className="mt-1">
+                Replacement period:{" "}
+                {contractPreview.replacement
+                  ? `${contractPreview.replacement} days`
+                  : "Not recorded"}
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                Edit Commercial terms to change these values.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      </Fragment>
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -580,235 +687,157 @@ export function RecordDialog({
           </section>
         ) : null}
         {SMART_PASTE_TABLES.includes(table) ? (
-          <section className="rounded-lg border border-primary/20 bg-primary/5 p-3">
-            <div className="mb-2">
-              <Label
-                htmlFor={`${table}-smart-paste`}
-                className="text-sm font-semibold text-foreground"
-              >
-                Paste details
-              </Label>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {record?.["id"]
-                  ? "Empty fields will be filled. Existing information will not be replaced without your approval."
-                  : "Paste the information, then review the fields before creating the record."}
-              </p>
-            </div>
-            <Textarea
-              id={`${table}-smart-paste`}
-              rows={5}
-              value={pasteText}
-              onChange={(event) => setPasteText(event.target.value)}
-            />
-            {table === "accounts" ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {includesContract
-                  ? "Paste copied Excel rows or a table, including organisation, place, priority, contact people, designation, mobile, telephone, emails and remarks. Each HR contact appears in a separate row below. Contract details can also be entered."
-                  : "Paste the client name, industry, engagement type, city, website, Phone 1, Phone 2, landline and owner."}{" "}
-                {includesContract
-                  ? "Review company and contact details below before creating."
-                  : "Add people under the client’s Contacts tab."}
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="mt-2"
-              disabled={!pasteText.trim()}
-              onClick={sortPastedDetails}
-            >
-              Sort into fields
-            </Button>
-            {pasteReport ? (
-              <div className="mt-3 space-y-2 border-t border-primary/15 pt-3 text-xs">
-                <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900">
-                  <span className="font-semibold">
-                    {pasteReport.filled.length}{" "}
-                    {pasteReport.filled.length === 1 ? "field" : "fields"} filled
-                  </span>
-                  {pasteReport.filled.length ? (
-                    <span>: {pasteReport.filled.join(", ")}</span>
-                  ) : (
-                    <span>. Add more detail or use labels such as Name:, Company:, or Email:.</span>
-                  )}
-                </div>
-                {pasteReport.review.length ? (
-                  <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-amber-950">
-                    <p className="font-semibold">Please review</p>
-                    <ul className="mt-1.5 space-y-1">
-                      {pasteReport.review.map((item, index) => (
-                        <li key={`${item.label}-${index}`}>
-                          <span className="font-medium">{item.label}:</span> {item.value} —{" "}
-                          {item.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {pasteReport.unclassified.length ? (
-                  <div className="rounded-md border border-border bg-background p-2.5 text-muted-foreground">
-                    <p className="font-semibold text-foreground">Details needing manual entry</p>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                      {pasteReport.unclassified.map((item, index) => (
-                        <li key={`${item}-${index}`}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {companyChoices.length > 1 ? (
-              <label className="mt-3 block text-xs">
-                Choose company to review
-                <select
-                  className="mt-1 h-10 w-full rounded-md border bg-background px-2"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const group = companyChoices[Number(e.target.value)];
-                    if (group) applyCompanyGroup(group);
-                  }}
+          <details
+            open={table !== "leads"}
+            className="rounded-lg border border-primary/20 bg-primary/5 p-3"
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              Paste details (optional)
+            </summary>
+            <section className="mt-3">
+              <div className="mb-2">
+                <Label
+                  htmlFor={`${table}-smart-paste`}
+                  className="text-sm font-semibold text-foreground"
                 >
-                  <option value="" disabled>
-                    Select company
-                  </option>
-                  {companyChoices.map((g, i) => (
-                    <option key={i} value={i}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {pasteConflicts.length ? (
-              <div className="mt-3 space-y-2 border-t border-primary/15 pt-3">
-                <p className="text-xs font-semibold text-foreground">
-                  Review differences ({pasteConflicts.length})
+                  Paste details
+                </Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {record?.["id"]
+                    ? "Empty fields will be filled. Existing information will not be replaced without your approval."
+                    : "Paste the information, then review the fields before creating the record."}
                 </p>
-                {pasteConflicts.map((conflict) => (
-                  <div
-                    key={conflict.field}
-                    className="rounded-md border border-border bg-background p-2.5"
-                  >
-                    <p className="text-xs font-semibold text-foreground">{conflict.label}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Current: {conflict.current}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Pasted: {conflict.incoming}</p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="mt-2 h-7 text-xs"
-                      onClick={() => applyPastedValue(conflict)}
-                    >
-                      Use pasted value
-                    </Button>
-                  </div>
-                ))}
               </div>
-            ) : null}
-          </section>
-        ) : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {visibleFields.map((field) => {
-            const type = field.type ?? "text";
-            return (
-              <Fragment key={field.name}>
-                {field.name === "contract.activity_status" ? (
-                  <div className="border-t border-border pt-4 sm:col-span-2">
-                    <h3 className="text-sm font-semibold">Contract Status (optional)</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Add these details now to save the client and contract together. Leave this
-                      section empty to add them later.
-                    </p>
-                    {missingContractSelection ? (
-                      <p className="mt-2 text-xs text-destructive">
-                        Choose a BD owner and client activity status to save the contract details.
-                      </p>
-                    ) : null}
+              <Textarea
+                id={`${table}-smart-paste`}
+                rows={5}
+                value={pasteText}
+                onChange={(event) => setPasteText(event.target.value)}
+              />
+              {table === "accounts" ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {includesContract
+                    ? "Paste copied Excel rows or a table, including organisation, place, priority, contact people, designation, mobile, telephone, emails and remarks. Each HR contact appears in a separate row below. Contract details can also be entered."
+                    : "Paste the client name, industry, engagement type, city, website, Phone 1, Phone 2, landline and owner."}{" "}
+                  {includesContract
+                    ? "Review company and contact details below before creating."
+                    : "Add people under the client’s Contacts tab."}
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="mt-2"
+                disabled={!pasteText.trim()}
+                onClick={sortPastedDetails}
+              >
+                Sort into fields
+              </Button>
+              {pasteReport ? (
+                <div className="mt-3 space-y-2 border-t border-primary/15 pt-3 text-xs">
+                  <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900">
+                    <span className="font-semibold">
+                      {pasteReport.filled.length}{" "}
+                      {pasteReport.filled.length === 1 ? "field" : "fields"} filled
+                    </span>
+                    {pasteReport.filled.length ? (
+                      <span>: {pasteReport.filled.join(", ")}</span>
+                    ) : (
+                      <span>
+                        . Add more detail or use labels such as Name:, Company:, or Email:.
+                      </span>
+                    )}
                   </div>
-                ) : null}
-                <div
-                  className={field.span === 2 || type === "textarea" ? "sm:col-span-2" : undefined}
-                >
-                  <Label
-                    htmlFor={field.name}
-                    className="mb-1.5 block text-xs font-medium text-muted-foreground"
-                  >
-                    {field.label}
-                    {field.required ? <span className="text-destructive"> *</span> : null}
-                  </Label>
-                  {type === "select" ? (
-                    <Select
-                      value={values[field.name] || undefined}
-                      onValueChange={(value) =>
-                        setValues((prev) => ({ ...prev, [field.name]: value }))
-                      }
-                    >
-                      <SelectTrigger id={field.name}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(field.options ?? []).map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
+                  {pasteReport.review.length ? (
+                    <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-amber-950">
+                      <p className="font-semibold">Please review</p>
+                      <ul className="mt-1.5 space-y-1">
+                        {pasteReport.review.map((item, index) => (
+                          <li key={`${item.label}-${index}`}>
+                            <span className="font-medium">{item.label}:</span> {item.value} —{" "}
+                            {item.reason}
+                          </li>
                         ))}
-                      </SelectContent>
-                    </Select>
-                  ) : type === "textarea" ? (
-                    <Textarea
-                      id={field.name}
-                      rows={3}
-                      value={values[field.name] ?? ""}
-                      onChange={(event) =>
-                        setValues((prev) => ({ ...prev, [field.name]: event.target.value }))
-                      }
-                    />
-                  ) : (
-                    <Input
-                      id={field.name}
-                      type={
-                        type === "datetime"
-                          ? "datetime-local"
-                          : type === "number"
-                            ? "number"
-                            : type === "date"
-                              ? "date"
-                              : type
-                      }
-                      value={values[field.name] ?? ""}
-                      onChange={(event) =>
-                        setValues((prev) => ({ ...prev, [field.name]: event.target.value }))
-                      }
-                    />
-                  )}
-                  {field.name === "contract.terms" ? (
-                    <div className="mt-2 rounded-md bg-muted/50 p-3 text-xs">
-                      <p className="font-medium">Fee / pricing: {contractPreview.fee}</p>
-                      <p className="mt-1">
-                        Payment period:{" "}
-                        {contractPreview.payment
-                          ? `${contractPreview.payment} days`
-                          : "Not recorded"}
-                      </p>
-                      <p className="mt-1">
-                        Replacement period:{" "}
-                        {contractPreview.replacement
-                          ? `${contractPreview.replacement} days`
-                          : "Not recorded"}
-                      </p>
-                      <p className="mt-2 text-muted-foreground">
-                        Edit Commercial terms to change these values.
-                      </p>
+                      </ul>
+                    </div>
+                  ) : null}
+                  {pasteReport.unclassified.length ? (
+                    <div className="rounded-md border border-border bg-background p-2.5 text-muted-foreground">
+                      <p className="font-semibold text-foreground">Details needing manual entry</p>
+                      <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                        {pasteReport.unclassified.map((item, index) => (
+                          <li key={`${item}-${index}`}>{item}</li>
+                        ))}
+                      </ul>
                     </div>
                   ) : null}
                 </div>
-              </Fragment>
-            );
-          })}
+              ) : null}
+              {companyChoices.length > 1 ? (
+                <label className="mt-3 block text-xs">
+                  Choose company to review
+                  <select
+                    className="mt-1 h-10 w-full rounded-md border bg-background px-2"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const group = companyChoices[Number(e.target.value)];
+                      if (group) applyCompanyGroup(group);
+                    }}
+                  >
+                    <option value="" disabled>
+                      Select company
+                    </option>
+                    {companyChoices.map((g, i) => (
+                      <option key={i} value={i}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {pasteConflicts.length ? (
+                <div className="mt-3 space-y-2 border-t border-primary/15 pt-3">
+                  <p className="text-xs font-semibold text-foreground">
+                    Review differences ({pasteConflicts.length})
+                  </p>
+                  {pasteConflicts.map((conflict) => (
+                    <div
+                      key={conflict.field}
+                      className="rounded-md border border-border bg-background p-2.5"
+                    >
+                      <p className="text-xs font-semibold text-foreground">{conflict.label}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Current: {conflict.current}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Pasted: {conflict.incoming}</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="mt-2 h-7 text-xs"
+                        onClick={() => applyPastedValue(conflict)}
+                      >
+                        Use pasted value
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          </details>
+        ) : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {visibleFields.filter((field) => !field.moreDetails).map(renderField)}
         </div>
+        {visibleFields.some((field) => field.moreDetails) ? (
+          <details className="rounded-lg border border-border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-sm font-semibold">More details</summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {visibleFields.filter((field) => field.moreDetails).map(renderField)}
+            </div>
+          </details>
+        ) : null}
         {includesContract ? (
           <ClientContactRows
             rows={clientContacts}

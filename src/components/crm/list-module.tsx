@@ -22,6 +22,7 @@ export type Column<T> = {
   className?: string;
   inlineEditable?: boolean;
   groupedHidden?: boolean;
+  moreDetails?: boolean;
   width?: number;
 };
 
@@ -97,18 +98,34 @@ export function ListModule<T extends { id: string }>({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
   const [viewing, setViewing] = useState<T | null>(null);
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const deferredSearch = useDeferredValue(search);
-  const groupedColumns = groupBy ? columns.filter((column) => !column.groupedHidden) : columns;
+  const detailColumns = columns.filter((column) => column.moreDetails);
+  const groupedColumns = columns.filter(
+    (column) => !column.moreDetails && (!groupBy || !column.groupedHidden),
+  );
+  const actionWidth = detailColumns.length ? 152 : 48;
+  const toggleDetails = (id: string) => setExpandedRow((current) => (current === id ? null : id));
+  const detailContent = (row: T) => (
+    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {detailColumns.map((column) => (
+        <div key={column.header} className="min-w-0">
+          <dt className="mb-1 text-xs font-semibold text-muted-foreground">{column.header}</dt>
+          <dd className="break-words text-sm">{column.render(row)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   const fixedTableWidth = fixedColumnWidths
     ? groupedColumns.reduce(
         (sum, column) => sum + (column.width ?? 160),
-        (showSerialNumbers ? 64 : 0) + (desktopActions ? 200 : 0) + 48,
+        (showSerialNumbers ? 64 : 0) + (desktopActions ? 200 : 0) + actionWidth,
       )
     : undefined;
   const compactColumns = (mobileColumns ?? columns).filter(
-    (column) => !groupBy || !column.groupedHidden,
+    (column) => !column.moreDetails && (!groupBy || !column.groupedHidden),
   );
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const topScrollRef = useRef<HTMLDivElement>(null);
@@ -175,8 +192,8 @@ export function ListModule<T extends { id: string }>({
   const isGroupStart = (row: T, index: number) =>
     Boolean(
       groupBy &&
-        renderGroupHeader &&
-        (index === 0 || groupBy(visibleRows[index - 1]) !== groupBy(row)),
+      renderGroupHeader &&
+      (index === 0 || groupBy(visibleRows[index - 1]) !== groupBy(row)),
     );
 
   useEffect(() => {
@@ -337,65 +354,93 @@ export function ListModule<T extends { id: string }>({
                   <Fragment key={row.id}>
                     {isGroupStart(row, rowIndex) ? (
                       <div className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3 shadow-sm">
-                        {renderGroupHeader?.(row, groupContactCounts.get(groupBy?.(row) ?? "") ?? 1)}
+                        {renderGroupHeader?.(
+                          row,
+                          groupContactCounts.get(groupBy?.(row) ?? "") ?? 1,
+                        )}
                       </div>
                     ) : null}
-                  <article
-                    className={`cursor-pointer overflow-hidden rounded-xl border border-border bg-surface shadow-panel transition-shadow active:shadow-none ${rowClassName?.(row) ?? ""}`}
-                    onClick={() => openDetails(row)}
-                  >
-                    <div className="flex items-start gap-3 p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => openDetails(row)}
-                        className="min-w-0 flex-1 text-left"
-                      >
-                        <div className="mb-2.5 flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-start gap-2">
-                            {showSerialNumbers ? (
-                              <span className="mt-0.5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-                                #{(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
-                              </span>
-                            ) : null}
-                            <div className="min-w-0 text-[15px] font-semibold leading-5 text-foreground">
-                            {compactColumns[0]?.render(row)}
+                    <article
+                      className={`cursor-pointer overflow-hidden rounded-xl border border-border bg-surface shadow-panel transition-shadow active:shadow-none ${rowClassName?.(row) ?? ""}`}
+                      onClick={() => openDetails(row)}
+                    >
+                      <div className="flex items-start gap-3 p-3.5">
+                        <button
+                          type="button"
+                          onClick={() => openDetails(row)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="mb-2.5 flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 items-start gap-2">
+                              {showSerialNumbers ? (
+                                <span className="mt-0.5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+                                  #{(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
+                                </span>
+                              ) : null}
+                              <div className="min-w-0 text-[15px] font-semibold leading-5 text-foreground">
+                                {compactColumns[0]?.render(row)}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <dl className="grid gap-2">
-                          {compactColumns.slice(1, 4).map((column) => (
-                            <div
-                              key={column.header}
-                              className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2"
+                          <dl className="grid gap-2">
+                            {compactColumns.slice(1, 4).map((column) => (
+                              <div
+                                key={column.header}
+                                className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2"
+                              >
+                                <dt className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                                  {column.header}
+                                </dt>
+                                <dd className="min-w-0 truncate text-sm text-foreground/80">
+                                  {column.render(row)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </button>
+                        <div
+                          className="flex flex-col items-end gap-1"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {detailColumns.length ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="px-1 text-xs"
+                              aria-expanded={expandedRow === row.id}
+                              aria-controls={`${table}-${row.id}-mobile-details`}
+                              onClick={() => toggleDetails(row.id)}
                             >
-                              <dt className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                                {column.header}
-                              </dt>
-                              <dd className="min-w-0 truncate text-sm text-foreground/80">
-                                {column.render(row)}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </button>
-                      <div onClick={(event) => event.stopPropagation()}>
-                        <RowActions
-                          table={table}
-                          id={row.id}
-                          label={recordLabel}
-                          onEdit={() => openEdit(row)}
-                        />
+                              {expandedRow === row.id ? "Less details" : "More details"}
+                            </Button>
+                          ) : null}
+                          <RowActions
+                            table={table}
+                            id={row.id}
+                            label={recordLabel}
+                            onEdit={() => openEdit(row)}
+                          />
+                        </div>
                       </div>
-                    </div>
-                    {mobileActions ? (
-                      <div
-                        className="border-t border-border bg-muted/20 px-2 py-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {mobileActions(row)}
-                      </div>
-                    ) : null}
-                  </article>
+                      {mobileActions ? (
+                        <div
+                          className="border-t border-border bg-muted/20 px-2 py-2"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {mobileActions(row)}
+                        </div>
+                      ) : null}
+                      {expandedRow === row.id && detailColumns.length ? (
+                        <div
+                          id={`${table}-${row.id}-mobile-details`}
+                          className="border-t border-border bg-muted/20 p-3.5"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {detailContent(row)}
+                        </div>
+                      ) : null}
+                    </article>
                   </Fragment>
                 ))}
               </div>
@@ -413,95 +458,138 @@ export function ListModule<T extends { id: string }>({
                   className={`crm-table-scroll ${freezeTable ? "max-h-[65vh] overflow-auto" : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"} overscroll-x-contain rounded-lg border border-border bg-surface shadow-panel`}
                   onScroll={(event) => syncHorizontalScroll(event, topScrollRef)}
                 >
-                <table
-                  className={fixedColumnWidths ? "table-fixed text-sm" : "w-full text-sm"}
-                  style={{ minWidth: fixedTableWidth ?? minWidth, width: fixedTableWidth }}
-                >
-                  {fixedColumnWidths ? (
-                    <colgroup>
-                      {showSerialNumbers ? <col style={{ width: 64 }} /> : null}
-                      {groupedColumns.map((column) => (
-                        <col key={column.header} style={{ width: column.width ?? 160 }} />
-                      ))}
-                      {desktopActions ? <col style={{ width: 200 }} /> : null}
-                      <col style={{ width: 48 }} />
-                    </colgroup>
-                  ) : null}
-                  <thead className={freezeTable ? "sticky top-0 z-20 bg-surface" : undefined}>
-                    <tr className="border-b border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {showSerialNumbers ? <th scope="col" className={`w-20 px-3 py-2.5 ${freezeTable ? "sticky left-0 z-30 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}>Sr. No.</th> : null}
-                      {groupedColumns.map((column) => (
-                        <th key={column.header} className="px-3 py-2.5">
-                          {column.header}
-                        </th>
-                      ))}
-                      {desktopActions ? <th className="px-3 py-2.5">Contact</th> : null}
-                      <th className="w-12 px-3 py-2.5" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {visibleRows.map((row, rowIndex) => (
-                      <Fragment key={row.id}>
-                        {isGroupStart(row, rowIndex) ? (
-                          <tr className="border-y border-primary/20 bg-primary/5">
-                            <td
-                              colSpan={
-                                groupedColumns.length +
-                                (showSerialNumbers ? 1 : 0) +
-                                (desktopActions ? 1 : 0) +
-                                1
-                              }
-                              className="px-4 py-3"
-                            >
-                              {renderGroupHeader?.(
-                                row,
-                                groupContactCounts.get(groupBy?.(row) ?? "") ?? 1,
-                              )}
-                            </td>
-                          </tr>
-                        ) : null}
-                      <tr
-                        className={`cursor-pointer transition-colors hover:bg-muted/40 ${rowClassName?.(row) ?? ""}`}
-                        onClick={() => openDetails(row)}
-                      >
+                  <table
+                    className={fixedColumnWidths ? "table-fixed text-sm" : "w-full text-sm"}
+                    style={{ minWidth: fixedTableWidth ?? minWidth, width: fixedTableWidth }}
+                  >
+                    {fixedColumnWidths ? (
+                      <colgroup>
+                        {showSerialNumbers ? <col style={{ width: 64 }} /> : null}
+                        {groupedColumns.map((column) => (
+                          <col key={column.header} style={{ width: column.width ?? 160 }} />
+                        ))}
+                        {desktopActions ? <col style={{ width: 200 }} /> : null}
+                        <col style={{ width: actionWidth }} />
+                      </colgroup>
+                    ) : null}
+                    <thead className={freezeTable ? "sticky top-0 z-20 bg-surface" : undefined}>
+                      <tr className="border-b border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {showSerialNumbers ? (
-                          <td className={`px-3 py-2.5 font-medium tabular-nums text-muted-foreground ${freezeTable ? "sticky left-0 z-10 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}>
-                            {(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
-                          </td>
+                          <th
+                            scope="col"
+                            className={`w-20 px-3 py-2.5 ${freezeTable ? "sticky left-0 z-30 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}
+                          >
+                            Sr. No.
+                          </th>
                         ) : null}
                         {groupedColumns.map((column) => (
-                          <td
-                            key={column.header}
-                            className={column.className ?? "px-3 py-2.5 text-muted-foreground"}
-                            onClick={(event) => {
-                              if (column.inlineEditable) event.stopPropagation();
-                              else openDetails(row);
-                            }}
-                          >
-                            {column.render(row)}
-                          </td>
+                          <th key={column.header} className="px-3 py-2.5">
+                            {column.header}
+                          </th>
                         ))}
-                        {desktopActions ? (
-                          <td
-                            className="whitespace-nowrap px-3 py-2.5"
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            {desktopActions(row)}
-                          </td>
-                        ) : null}
-                        <td className="px-3 py-2.5">
-                          <RowActions
-                            table={table}
-                            id={row.id}
-                            label={recordLabel}
-                            onEdit={() => openEdit(row)}
-                          />
-                        </td>
+                        {desktopActions ? <th className="px-3 py-2.5">Contact</th> : null}
+                        <th className="w-12 px-3 py-2.5" />
                       </tr>
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {visibleRows.map((row, rowIndex) => (
+                        <Fragment key={row.id}>
+                          {isGroupStart(row, rowIndex) ? (
+                            <tr className="border-y border-primary/20 bg-primary/5">
+                              <td
+                                colSpan={
+                                  groupedColumns.length +
+                                  (showSerialNumbers ? 1 : 0) +
+                                  (desktopActions ? 1 : 0) +
+                                  1
+                                }
+                                className="px-4 py-3"
+                              >
+                                {renderGroupHeader?.(
+                                  row,
+                                  groupContactCounts.get(groupBy?.(row) ?? "") ?? 1,
+                                )}
+                              </td>
+                            </tr>
+                          ) : null}
+                          <tr
+                            className={`cursor-pointer transition-colors hover:bg-muted/40 ${rowClassName?.(row) ?? ""}`}
+                            onClick={() => openDetails(row)}
+                          >
+                            {showSerialNumbers ? (
+                              <td
+                                className={`px-3 py-2.5 font-medium tabular-nums text-muted-foreground ${freezeTable ? "sticky left-0 z-10 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}
+                              >
+                                {(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
+                              </td>
+                            ) : null}
+                            {groupedColumns.map((column) => (
+                              <td
+                                key={column.header}
+                                className={column.className ?? "px-3 py-2.5 text-muted-foreground"}
+                                onClick={(event) => {
+                                  if (column.inlineEditable) event.stopPropagation();
+                                  else openDetails(row);
+                                }}
+                              >
+                                {column.render(row)}
+                              </td>
+                            ))}
+                            {desktopActions ? (
+                              <td
+                                className="whitespace-nowrap px-3 py-2.5"
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                {desktopActions(row)}
+                              </td>
+                            ) : null}
+                            <td
+                              className="px-3 py-2.5"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <div className="flex items-center gap-1">
+                                {detailColumns.length ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="px-1 text-xs"
+                                    aria-expanded={expandedRow === row.id}
+                                    aria-controls={`${table}-${row.id}-desktop-details`}
+                                    onClick={() => toggleDetails(row.id)}
+                                  >
+                                    {expandedRow === row.id ? "Less details" : "More details"}
+                                  </Button>
+                                ) : null}
+                                <RowActions
+                                  table={table}
+                                  id={row.id}
+                                  label={recordLabel}
+                                  onEdit={() => openEdit(row)}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                          {expandedRow === row.id && detailColumns.length ? (
+                            <tr id={`${table}-${row.id}-desktop-details`}>
+                              <td
+                                colSpan={
+                                  groupedColumns.length +
+                                  (showSerialNumbers ? 1 : 0) +
+                                  (desktopActions ? 1 : 0) +
+                                  1
+                                }
+                                className="bg-muted/20 px-4 py-4"
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                {detailContent(row)}
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </>

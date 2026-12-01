@@ -1,3 +1,4 @@
+import { CALL_STATUSES } from "@/lib/call-status";
 import type { FieldDef } from "./record-dialog";
 import {
   ACTIVITY_STATUSES,
@@ -182,31 +183,29 @@ export const clientCreationFields: FieldDef[] = [
 ];
 
 export const leadFields: FieldDef[] = [
+  { name: "company_name", label: "Current company", required: true, span: 2 },
   { name: "contact_name", label: "Name" },
-  {
-    name: "company_name",
-    label: "Current company",
-    required: true,
-  },
-  { name: "industry", label: "Industry" },
-  { name: "city", label: "Current location" },
-  { name: "country", label: "Country (company / property)" },
   { name: "designation", label: "Designation" },
+  { name: "priority", label: "Priority", type: "select", options: opts(LEAD_PRIORITIES) },
+  { name: "call_status", label: "Call status", type: "select", options: opts(CALL_STATUSES) },
+  { name: "notes", label: "Notes", type: "textarea", span: 2 },
   { name: "phone", label: "Phone 1", type: "tel" },
   { name: "phone_2", label: "Phone 2", type: "tel" },
-  { name: "email", label: "Email ID", type: "email" },
   { name: "landline", label: "Landline", type: "tel" },
-  { name: "age_or_dob", label: "Date of birth", type: "date" },
-  { name: "source", label: "Lead source", type: "select", options: opts(LEAD_SOURCES) },
+  { name: "email", label: "Email ID", type: "email" },
+  { name: "industry", label: "Industry", moreDetails: true },
+  { name: "city", label: "Current location", moreDetails: true },
+  { name: "country", label: "Country (company / property)", moreDetails: true },
+  { name: "age_or_dob", label: "Date of birth", type: "date", moreDetails: true },
   {
-    name: "priority",
-    label: "Priority",
+    name: "source",
+    label: "Lead source",
     type: "select",
-    options: opts(LEAD_PRIORITIES),
+    options: opts(LEAD_SOURCES),
+    moreDetails: true,
   },
-  { name: "estimated_value", label: "Estimated value (₹)", type: "number" },
-  ownerField,
-  { name: "notes", label: "Notes", type: "textarea", span: 2 },
+  { name: "estimated_value", label: "Estimated value (₹)", type: "number", moreDetails: true },
+  { ...ownerField, moreDetails: true },
 ];
 
 export const contactFields = (accounts: Account[]): FieldDef[] => [
