@@ -5,7 +5,10 @@ vi.mock("./use-crm-identity", () => ({
   useCrmIdentity: () => ({
     isAdmin: state.admin,
     isLoading: false,
-    member: { display_name: "Edward D", access_role: state.admin ? "primary_admin" : "bd_member" },
+    member: {
+      display_name: state.admin ? "Meghana M" : "Edward D",
+      access_role: state.admin ? "primary_admin" : "bd_member",
+    },
   }),
 }));
 vi.mock("./owner-filter", () => ({
@@ -16,7 +19,9 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to}>{children}</a>
   ),
 }));
-vi.mock("./calendar-performance", () => ({ CalendarPerformance: () => null }));
+vi.mock("./calendar-performance", () => ({
+  CalendarPerformance: () => <div>Calendar connection controls</div>,
+}));
 vi.mock("./record-dialog", () => ({ RecordDialog: () => null }));
 vi.mock("./client-details", () => ({ ClientDetails: () => null }));
 vi.mock("./eod-module", () => ({ EodModule: () => null }));
@@ -148,5 +153,14 @@ describe("performance screens", () => {
     expect(html).toContain("Own company");
     expect(html).toContain("Secret other company");
     expect(html).not.toContain("Admin-only company");
+  });
+  it("shows the admin's own calendar connection while reviewing a BD executive", () => {
+    state.admin = true;
+    state.globalOwner = "Nuzhat K";
+    const html = renderToStaticMarkup(<DailyPerformanceModule />);
+    expect(html).toContain("Calendar connection controls");
+    expect(html).toContain("your signed-in account (Meghana M)");
+    expect(html).toContain("independently of the executive selected above");
+    expect(html).not.toContain("<option>Meghana M</option>");
   });
 });

@@ -443,7 +443,17 @@ export function DailyPerformanceModule() {
           </table>
         </div>
       </section>
-      {owner === people.member?.display_name && <CalendarPerformance date={date} />}
+      {(people.isAdmin || owner === people.member?.display_name) && (
+        <div className="space-y-2">
+          {people.isAdmin && (
+            <p className="text-xs text-muted-foreground">
+              This calendar connection belongs to your signed-in account (
+              {people.member?.display_name}), independently of the executive selected above.
+            </p>
+          )}
+          <CalendarPerformance date={date} />
+        </div>
+      )}
       {automatic.error && (
         <p role="alert" className="text-sm text-destructive">
           Automatic counts could not load: {automatic.error.message}
@@ -830,13 +840,11 @@ export function TeamPerformanceModule() {
           <table className="w-full">
             <thead>
               <tr>
-                {["Company / owner", "Industry", "Stage", "Recruiter", "Source"].map(
-                  (s) => (
-                    <th className={th} key={s}>
-                      {s}
-                    </th>
-                  ),
-                )}
+                {["Company / owner", "Industry", "Stage", "Recruiter", "Source"].map((s) => (
+                  <th className={th} key={s}>
+                    {s}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
