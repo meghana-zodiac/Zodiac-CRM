@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
-const state = vi.hoisted(() => ({ admin: false, owner: "all", error: false }));
+const state = vi.hoisted(() => ({ admin: false, owner: "all", error: false, idlePending: false }));
 vi.mock("./use-crm-identity", () => ({
   useCrmIdentity: () => ({
     isAdmin: state.admin,
@@ -78,7 +78,8 @@ vi.mock("@tanstack/react-query", () => ({
     return {
       data: data[q.queryKey[0]!] ?? [],
       error: state.error && q.queryKey[0] === "performance-auto" ? new Error("test failure") : null,
-      isPending: false,
+      isPending: state.idlePending && q.queryKey[0] === "performance-daily",
+      fetchStatus: "idle",
       refetch: vi.fn(),
     };
   },
@@ -89,6 +90,7 @@ describe("Reports and Analytics screens", () => {
     state.admin = false;
     state.owner = "all";
     state.error = false;
+    state.idlePending = false;
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
   });
@@ -120,6 +122,15 @@ describe("Reports and Analytics screens", () => {
     expect(html).toContain("Performance data could not load");
     expect(html).not.toContain("Executive summary");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?Export CSV/);
+  });
+  it("keeps Refresh available after a failure while dependent queries are disabled", () => {
+    state.error = true;
+    state.idlePending = true;
+    const html = renderToStaticMarkup(<ReportsAnalyticsModule view="reports" />);
+    const refresh = html.match(/<button([^>]*)>[\s\S]*?Refresh<\/button>/)?.[1];
+    expect(refresh).toBeDefined();
+    expect(refresh).not.toContain("disabled");
+    expect(html).toContain("Performance data could not load");
   });
   it("keeps Analytics to two charts with an accessible data table and export", () => {
     const html = renderToStaticMarkup(<ReportsAnalyticsModule view="analytics" />);

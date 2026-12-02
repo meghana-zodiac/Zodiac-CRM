@@ -101,7 +101,8 @@ export function ReportsAnalyticsModule({ view }: { view: "reports" | "analytics"
     : reportTrend(days, monthly.data ?? [], names, period.start, period.end);
   const queries = [members, daily, automatic, monthly, tasks, ...(mode === "all" ? [history] : [])];
   const error = queries.find((q) => q.error)?.error;
-  const loading = identity.isLoading || queries.some((q) => q.isPending);
+  const loading =
+    identity.isLoading || queries.some((q) => q.isPending && q.fetchStatus !== "idle");
   const scope = identity.isAdmin
     ? names.length === 1
       ? names[0]
