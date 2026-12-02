@@ -123,27 +123,34 @@ export function monthlyPeople(rows: MonthlyPerformance[], names: string[]) {
     .filter((n) => n !== "Total CAG")
     .sort((a, b) => a.localeCompare(b));
 }
-export const dailyPerformanceQuery = (month: string, ytd = false) =>
+async function fetchDailyPerformance(start: string, end: string) {
+  const rows: PerformanceDaily[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("poa_entries")
+      .select("*")
+      .gte("date", start)
+      .lte("date", end)
+      .order("date")
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+export const dailyPerformanceRangeQuery = (start: string, end: string) =>
   queryOptions({
-    queryKey: ["performance-daily", month, ytd],
-    queryFn: async () => {
-      const { start, end } = periodRange(month, ytd);
-      const rows: PerformanceDaily[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
-          .from("poa_entries")
-          .select("*")
-          .gte("date", start)
-          .lte("date", end)
-          .order("date")
-          .order("id")
-          .range(from, from + 999);
-        if (error) throw error;
-        rows.push(...data);
-        if (data.length < 1000) return rows;
-      }
-    },
+    queryKey: ["performance-daily", "range", start, end],
+    queryFn: () => fetchDailyPerformance(start, end),
   });
+export const dailyPerformanceQuery = (month: string, ytd = false) => {
+  const { start, end } = periodRange(month, ytd);
+  return queryOptions({
+    queryKey: ["performance-daily", month, ytd],
+    queryFn: () => fetchDailyPerformance(start, end),
+  });
+};
 export const latestImportedReportQuery = (owner: string) =>
   queryOptions({
     queryKey: ["performance-imported-history", owner],

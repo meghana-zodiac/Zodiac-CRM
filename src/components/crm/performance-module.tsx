@@ -1,6 +1,12 @@
 import {
+  dailyPeriod,
+  performanceMetric,
+  scopedPerformanceDays,
+  type DailyPeriodMode,
+} from "@/lib/performance-period";
+import {
   automaticPerformanceQuery,
-  resolvedDaily,
+  automaticPerformanceRangeQuery,
   resolvedDays,
   sumResolved,
   monthlyClientTotal,
@@ -45,6 +51,7 @@ import {
   performanceToday,
   periodRange,
   dailyPerformanceQuery,
+  dailyPerformanceRangeQuery,
   latestImportedReportQuery,
   mergeCompanyServices,
   monthlyPerformanceQuery,
@@ -73,11 +80,13 @@ function Stat({
   actual,
   target,
   money = false,
+  detail,
 }: {
   label: string;
   actual: number | null;
   target: number | null;
   money?: boolean;
+  detail?: string;
 }) {
   const percent =
     actual !== null && target !== null && target > 0 ? Math.round((actual / target) * 100) : null;
@@ -101,6 +110,7 @@ function Stat({
             : "Target not set"
           : `${percent}% of target`}
       </p>
+      {detail && <p className="mt-2 text-xs text-muted-foreground">{detail}</p>}
     </div>
   );
 }
@@ -252,27 +262,56 @@ function DailyEditor({
   );
 }
 export function DailyPerformanceModule() {
+  const today = performanceToday();
   const [date, setDate] = useState(performanceToday);
-  const month = date.slice(0, 7);
-  const entries = useQuery(dailyPerformanceQuery(month));
-  const automatic = useQuery(automaticPerformanceQuery(month));
+  const [mode, setMode] = useState<DailyPeriodMode>("today");
+  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const period = dailyPeriod(mode, today, date, selectedMonth, from, to);
+  const singleDay = period.start === period.end && !period.error;
+  // Keep the month's history accessible when viewing one day.
+  const fetchPeriod = singleDay ? periodRange(period.start.slice(0, 7), false) : period;
+  const entries = useQuery({
+    ...dailyPerformanceRangeQuery(fetchPeriod.start, fetchPeriod.end),
+    enabled: !period.error,
+  });
+  const automatic = useQuery({
+    ...automaticPerformanceRangeQuery(fetchPeriod.start, fetchPeriod.end),
+    enabled: !period.error,
+  });
   const people = usePeople();
   const [editing, setEditing] = useState(false);
-  const owner =
-    people.globalOwner !== "all" && people.names.includes(people.globalOwner)
-      ? people.globalOwner
+  const [entryDate, setEntryDate] = useState(today);
+  const owner = people.names.includes(people.globalOwner)
+    ? people.globalOwner
+    : people.isAdmin
+      ? ""
       : (people.names[0] ?? "");
+  const scopeNames = owner ? [owner] : people.isAdmin ? people.names : [];
   const imported = useQuery(latestImportedReportQuery(owner));
+  const allDays = scopedPerformanceDays(entries.data ?? [], automatic.data ?? [], scopeNames);
+  const history = allDays;
+  const days = allDays.filter((d) => d.date >= period.start && d.date <= period.end);
   const existing = entries.data?.find(
-    (r) => r.date === date && samePerformanceOwner(owner, r.team_member),
+    (r) => r.date === period.start && samePerformanceOwner(owner, r.team_member),
   );
-  const activity = useQuery(performanceActivityQuery(date, owner));
-  const autoDay = automatic.data?.find(
-    (r) => r.event_date === date && samePerformanceOwner(owner, r.owner_name),
-  );
-  const history = resolvedDays(entries.data ?? [], automatic.data ?? []).filter((d) =>
-    samePerformanceOwner(owner, d.owner),
-  );
+  const editingExisting = entries.data
+    ?.filter((r) => r.date === entryDate && samePerformanceOwner(owner, r.team_member))
+    .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""))[0];
+  const activity = useQuery({
+    ...performanceActivityQuery(period.start, owner),
+    enabled: singleDay && Boolean(owner),
+  });
+  const pending = entries.isPending || automatic.isPending || people.isLoading;
+  const selectionDays = period.error
+    ? 0
+    : Math.round((Date.parse(period.end) - Date.parse(period.start)) / 86400000) + 1;
+  const targetSlots = selectionDays * scopeNames.length;
+  const openDay = (value: string) => {
+    setDate(value);
+    setMode("date");
+  };
   const metrics = [
     { label: "Calls started", field: "calls_made", target: "" },
     { label: "New leads", field: "actual_leads", target: "target_leads" },
@@ -290,43 +329,109 @@ export function DailyPerformanceModule() {
     <div className="space-y-5 p-3 sm:p-6">
       <Heading team={false} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <label className="space-y-1 text-sm">
-          <span className="block text-muted-foreground">Executive</span>
-          <select
-            aria-label="Executive"
-            className={control}
-            value={owner}
-            onChange={(e) => people.setOwner(e.target.value)}
-          >
-            {people.names.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            aria-label="Performance date"
-            type="date"
-            className="w-auto"
-            value={date}
-            onChange={(e) => {
-              if (e.target.value) setDate(e.target.value);
-            }}
-          />
+        <p className="text-sm font-medium">{owner || "All BD members"}</p>
+        <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+          <label className="space-y-1 text-sm">
+            <span className="block text-muted-foreground">Period</span>
+            <select
+              aria-label="Performance period"
+              className={control}
+              value={mode}
+              onChange={(e) => setMode(e.target.value as DailyPeriodMode)}
+            >
+              <option value="today">Today</option>
+              <option value="date">Single date</option>
+              <option value="this_month">This month</option>
+              <option value="month">Choose month</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </label>
+          {mode === "date" && (
+            <Input
+              aria-label="Performance date"
+              type="date"
+              className="w-auto"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          )}
+          {mode === "month" && (
+            <Input
+              aria-label="Performance month"
+              type="month"
+              className="w-auto"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+            />
+          )}
+          {mode === "custom" && (
+            <>
+              <label className="text-sm">
+                From
+                <Input
+                  aria-label="From date"
+                  type="date"
+                  className="w-auto"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                To
+                <Input
+                  aria-label="To date"
+                  type="date"
+                  className="w-auto"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           {imported.data && (
-            <Button variant="outline" onClick={() => setDate(imported.data!)}>
+            <Button variant="outline" onClick={() => openDay(imported.data!)}>
               View sheet history
             </Button>
           )}
           <Button
-            disabled={!owner || entries.isLoading || Boolean(entries.error)}
-            onClick={() => setEditing(true)}
+            disabled={!owner || pending || Boolean(entries.error) || Boolean(period.error)}
+            onClick={() => {
+              setEntryDate(
+                singleDay
+                  ? period.start
+                  : today >= period.start && today <= period.end
+                    ? today
+                    : period.start,
+              );
+              setEditing(true);
+            }}
           >
             <Pencil className="size-4" />
             Update performance
           </Button>
         </div>
       </div>
+      {period.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {period.error}
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {period.start}
+          {!singleDay && ` to ${period.end}`} · {owner || "All BD members"}
+        </p>
+      )}
+      {!owner && people.isAdmin && (
+        <p className="text-xs text-muted-foreground">
+          Choose an executive in the top member tabs to update a daily entry.
+        </p>
+      )}
+      {(entries.error || automatic.error) && (
+        <p role="alert" className="text-sm text-destructive">
+          Some figures could not load. Totals may be incomplete; missing values are not counted as
+          zero.
+        </p>
+      )}
       {(entries.error || people.isLoading) && (
         <p role="status" className="text-sm text-muted-foreground">
           {entries.error
@@ -334,102 +439,143 @@ export function DailyPerformanceModule() {
             : "Loading your performance…"}
         </p>
       )}
-      {!entries.isLoading && !entries.error && !existing && (
+      {singleDay && owner && !entries.isLoading && !entries.error && !existing && (
         <p className="text-sm text-muted-foreground">
           No manual report for this date. Available CRM activity is shown automatically; add only
           missing details or corrections.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {metrics.map((m) => (
-          <Stat
-            key={m.field}
-            label={m.label}
-            actual={resolvedDaily(existing, autoDay?.metrics, m.field)}
-            target={recordedValue(existing, m.target)}
-          />
-        ))}
+        {metrics.map((m) => {
+          const metric = performanceMetric(days, m.field, m.target);
+          return (
+            <Stat
+              key={m.field}
+              label={m.label}
+              actual={pending || period.error ? null : metric.actual}
+              target={entries.isPending || period.error ? null : metric.target}
+              detail={
+                period.error
+                  ? "Choose a valid period"
+                  : pending
+                    ? "Loading…"
+                    : `${metric.source}${m.target ? ` · Targets recorded: ${metric.targetCount}/${targetSlots} ${owner ? "days" : "daily entries"}` : ""}`
+              }
+            />
+          );
+        })}
       </div>
+      {!singleDay && !period.error && (
+        <p className="text-xs text-muted-foreground">
+          Totals include recorded figures only. Targets are summed only for days where they were
+          set; blank days stay unrecorded. Saved achievements replace automatic counts for the same
+          executive and day.
+        </p>
+      )}
       {existing?.notes && (
         <section className={`${panel} p-4`}>
           <h2 className="font-medium">Remarks / next actions</h2>
           <p className="mt-2 whitespace-pre-wrap text-sm">{existing.notes}</p>
         </section>
       )}
-      <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
-          <h2 className="font-medium">CRM activity · reference</h2>
-          <Button variant="ghost" size="sm" onClick={() => activity.refetch()}>
-            <RefreshCw className="size-4" />
-            Refresh
-          </Button>
-        </div>
-        {activity.error ? (
-          <p className="p-4 text-sm text-destructive">{activity.error.message}</p>
-        ) : (
-          <div className="grid gap-3 p-4 sm:grid-cols-3">
-            <p className="text-sm">
-              Lead records added{" "}
-              <strong className="ml-2">
-                {activity.isPending ? "…" : (activity.data?.leadsAdded ?? 0)}
-              </strong>
-            </p>
-            <p className="text-sm">
-              Calls started{" "}
-              <strong className="ml-2">
-                {activity.isPending ? "…" : (activity.data?.callsStarted ?? 0)}
-              </strong>
-            </p>
-            <p className="text-sm">
-              Meetings completed{" "}
-              <strong className="ml-2">
-                {activity.isPending
-                  ? "…"
-                  : (activity.data?.activities.filter(
-                      (a) => a.activity_type === "Meeting" && a.status === "Completed",
-                    ).length ?? 0)}
-              </strong>
-            </p>
+      {singleDay && owner && (
+        <section className={panel}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
+            <h2 className="font-medium">CRM activity · reference</h2>
+            <Button variant="ghost" size="sm" onClick={() => activity.refetch()}>
+              <RefreshCw className="size-4" />
+              Refresh
+            </Button>
           </div>
-        )}
-        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          CRM activity is a reference, not an additional achievement total. Confirm call outcomes
-          and historical activity in your report.
-        </p>
-      </section>
+          {activity.error ? (
+            <p className="p-4 text-sm text-destructive">{activity.error.message}</p>
+          ) : (
+            <div className="grid gap-3 p-4 sm:grid-cols-3">
+              <p className="text-sm">
+                Lead records added{" "}
+                <strong className="ml-2">
+                  {activity.isPending ? "…" : (activity.data?.leadsAdded ?? 0)}
+                </strong>
+              </p>
+              <p className="text-sm">
+                Calls started{" "}
+                <strong className="ml-2">
+                  {activity.isPending ? "…" : (activity.data?.callsStarted ?? 0)}
+                </strong>
+              </p>
+              <p className="text-sm">
+                Meetings completed{" "}
+                <strong className="ml-2">
+                  {activity.isPending
+                    ? "…"
+                    : (activity.data?.activities.filter(
+                        (a) => a.activity_type === "Meeting" && a.status === "Completed",
+                      ).length ?? 0)}
+                </strong>
+              </p>
+            </div>
+          )}
+          <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+            CRM activity is a reference, not an additional achievement total. Confirm call outcomes
+            and historical activity in your report.
+          </p>
+        </section>
+      )}
       <section className={panel}>
-        <h2 className="border-b border-border p-4 font-medium">Daily history · {month}</h2>
+        <h2 className="border-b border-border p-4 font-medium">
+          {singleDay
+            ? `Daily history · ${period.start.slice(0, 7)}`
+            : "Daily breakdown · selected period"}
+        </h2>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr>
-                {["Date", "New leads", "Clients called", "Proposals", "Onboarded", "Source"].map(
-                  (l) => (
-                    <th key={l} className={th}>
-                      {l}
-                    </th>
-                  ),
-                )}
+                {[
+                  "Date",
+                  "Executive",
+                  "Calls started",
+                  "Clients called",
+                  "New leads",
+                  "Follow-up connected",
+                  "Calls connected",
+                  "Proposals",
+                  "Video meetings",
+                  "Onboarded",
+                  "Source",
+                ].map((l) => (
+                  <th key={l} className={th}>
+                    {l}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {history.map((day) => (
+              {(singleDay ? history : days).map((day) => (
                 <tr key={`${day.owner}:${day.date}`}>
                   <td className={td}>
                     <button
                       className="text-primary underline underline-offset-2"
-                      onClick={() => setDate(day.date)}
+                      onClick={() => openDay(day.date)}
                     >
                       {day.date}
                     </button>
                   </td>
-                  {["actual_leads", "clients_called", "proposals_shared", "clients_onboarded"].map(
-                    (f) => (
-                      <td key={f} className={td}>
-                        {number(day.metrics[f] ?? null)}
-                      </td>
-                    ),
-                  )}
+                  <td className={td}>{day.owner}</td>
+                  {[
+                    "calls_made",
+                    "clients_called",
+                    "actual_leads",
+                    "follow_up_calls_connected",
+                    "calls_connected",
+                    "proposals_shared",
+                    "vc_meetings",
+                    "clients_onboarded",
+                  ].map((f) => (
+                    <td key={f} className={td}>
+                      {number(day.metrics[f] ?? null)}
+                    </td>
+                  ))}
                   <td className={td}>
                     {sourceMeta(day.saved).spreadsheet_id
                       ? "Sheet history"
@@ -439,11 +585,20 @@ export function DailyPerformanceModule() {
                   </td>
                 </tr>
               ))}
+              {!(singleDay ? history : days).length && (
+                <tr>
+                  <td className={td} colSpan={11}>
+                    {period.error || pending
+                      ? "Choose a valid period or wait for figures to load."
+                      : "No recorded figures in this period."}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </section>
-      {(people.isAdmin || owner === people.member?.display_name) && (
+      {singleDay && (people.isAdmin || owner === people.member?.display_name) && (
         <div className="space-y-2">
           {people.isAdmin && (
             <p className="text-xs text-muted-foreground">
@@ -451,7 +606,7 @@ export function DailyPerformanceModule() {
               {people.member?.display_name}), independently of the executive selected above.
             </p>
           )}
-          <CalendarPerformance date={date} />
+          <CalendarPerformance date={period.start} />
         </div>
       )}
       {automatic.error && (
@@ -473,16 +628,30 @@ export function DailyPerformanceModule() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {owner} · {date}
+              {owner} · {entryDate}
             </DialogTitle>
             <DialogDescription>
               Update achievements and remarks. Targets are managed by admins.
             </DialogDescription>
           </DialogHeader>
-          {editing && (
+          {!singleDay && (
+            <label className="space-y-1 text-sm">
+              Entry date
+              <Input
+                aria-label="Entry date"
+                type="date"
+                min={period.start}
+                max={period.end}
+                value={entryDate}
+                onChange={(e) => setEntryDate(e.target.value)}
+              />
+            </label>
+          )}
+          {editing && entryDate >= period.start && entryDate <= period.end && (
             <DailyEditor
-              existing={existing}
-              date={date}
+              key={`${owner}:${entryDate}`}
+              existing={editingExisting}
+              date={entryDate}
               owner={owner}
               isAdmin={people.isAdmin}
               onDone={() => setEditing(false)}
