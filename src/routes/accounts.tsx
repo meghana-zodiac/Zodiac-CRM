@@ -2,7 +2,7 @@ import { ClientContacts } from "@/components/crm/client-contacts";
 import { ClientUpdateDialog } from "@/components/crm/client-update-dialog";
 import { matchesCrmOwner } from "@/lib/crm-owner";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -67,6 +67,7 @@ function AccountsPage() {
   const deals = useQuery(dealsQuery());
   const [systemFilter, setSystemFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [view, setView] = useState<ViewMode>("list");
   const { owner } = useOwnerScope();
   const [status, setStatus] = useState<ClientStatusFilter>("all");
@@ -138,6 +139,12 @@ function AccountsPage() {
           a.name.localeCompare(b.name),
       );
   }, [scoped, search, status, contractMap, systemFilter, deals.data, contacts.data]);
+  useEffect(() => {
+    setPage(1);
+  }, [owner]);
+  const pageCount = Math.max(1, Math.ceil(rows.length / 25));
+  const currentPage = Math.min(page, pageCount);
+  const visibleRows = rows.slice((currentPage - 1) * 25, currentPage * 25);
   // A selected client disappears immediately when the owner, status or search changes.
   const viewing = rows.find((a) => a.id === viewingId) ?? null;
   const editAccount = (a: Account) => {
@@ -151,7 +158,10 @@ function AccountsPage() {
         title="Clients"
         count={rows.length}
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
         view={view}
         onViewChange={setView}
         availableViews={["list", "tile"]}
@@ -196,7 +206,10 @@ function AccountsPage() {
                 aria-label="Additional client filter"
                 className="h-10 rounded-md border border-input bg-surface px-3"
                 value={systemFilter}
-                onChange={(e) => setSystemFilter(e.target.value)}
+                onChange={(e) => {
+                  setSystemFilter(e.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="all">All clients</option>
                 <option value="with-deals">With open deals</option>
@@ -217,7 +230,10 @@ function AccountsPage() {
               key={value}
               type="button"
               aria-pressed={status === value}
-              onClick={() => setStatus(value)}
+              onClick={() => {
+                setStatus(value);
+                setPage(1);
+              }}
               className={`min-h-10 rounded-full border px-4 py-2 text-sm ${status === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground"}`}
             >
               {label}{" "}
@@ -251,7 +267,7 @@ function AccountsPage() {
                   : "space-y-2"
               }
             >
-              {rows.map((a) => {
+              {visibleRows.map((a) => {
                 const c = contractMap.get(a.id);
                 return (
                   <article
@@ -362,6 +378,41 @@ function AccountsPage() {
           </div>
         )}
       </div>
+      {rows.length > 25 && (
+        <nav
+          aria-label="Client pages"
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3"
+        >
+          <p className="text-sm text-muted-foreground">
+            Showing {(currentPage - 1) * 25 + 1}–{Math.min(currentPage * 25, rows.length)} of{" "}
+            {rows.length} clients
+          </p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={currentPage === 1}
+              onClick={() => {
+                setPage(currentPage - 1);
+                setViewingId(null);
+              }}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={currentPage === pageCount}
+              onClick={() => {
+                setPage(currentPage + 1);
+                setViewingId(null);
+              }}
+            >
+              Next
+            </Button>
+          </div>
+        </nav>
+      )}
       {isMobile ? (
         <Sheet
           open={Boolean(viewing)}
