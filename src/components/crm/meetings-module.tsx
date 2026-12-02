@@ -1,3 +1,4 @@
+import { useLinkedActivity } from "./use-linked-activity";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Plus } from "lucide-react";
@@ -164,6 +165,7 @@ export function MeetingsModule() {
   const [editing, setEditing] = useState<Activity | null>(null);
   const [schedule, setSchedule] = useState(false);
   const [review, setReview] = useState<Activity | null>(null);
+  useLinkedActivity("Meeting", setReview);
   const [calendarDate, setCalendarDate] = useState(performanceToday);
   const linkedRecords = [...(records.data ?? [])];
   if (editing?.related_to_id && !linkedRecords.some((r) => r.value === editing.related_to_id)) {
