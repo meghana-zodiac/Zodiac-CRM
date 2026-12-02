@@ -16,7 +16,6 @@ import {
 import { Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { activitiesQuery } from "@/lib/crm";
 import { bdTeamMembersQuery } from "@/lib/poa";
 import {
   dailyPerformanceRangeQuery,
@@ -33,6 +32,7 @@ import {
   reportTrend,
   taskReport,
   reportHistoryStartQuery,
+  reportTasksQuery,
   reportCsv,
   type ReportPeriodMode,
 } from "@/lib/reporting";
@@ -74,7 +74,7 @@ export function ReportsAnalyticsModule({ view }: { view: "reports" | "analytics"
     enabled,
   });
   const monthly = useQuery({ ...monthlyPerformanceQuery(), enabled: Boolean(identity.member) });
-  const tasks = useQuery({ ...activitiesQuery(), enabled: Boolean(identity.member) });
+  const tasks = useQuery({ ...reportTasksQuery(period.start, period.end), enabled });
   const approved = (members.data ?? [])
     .filter((m) => m.active && m.access_status === "approved" && m.access_role === "bd_member")
     .map((m) => m.display_name);

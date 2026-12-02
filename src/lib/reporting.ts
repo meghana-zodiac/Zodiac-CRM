@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Activity } from "./crm";
 import {
   performanceToday,
+  indiaDayBounds,
   periodRange,
   recordedValue,
   samePerformanceOwner,
@@ -135,7 +136,7 @@ export function reportTrend(
   }));
 }
 export function taskReport(
-  activities: Activity[],
+  activities: Pick<Activity, "activity_type" | "owner_name" | "due_date" | "status">[],
   names: string[],
   start: string,
   end: string,
@@ -190,6 +191,28 @@ export const reportHistoryStartQuery = () =>
         }),
       );
       return dates.sort()[0] ?? performanceToday();
+    },
+  });
+// Fetch every task due in the chosen range, without the general activity feed's row cap.
+export const reportTasksQuery = (start: string, end: string) =>
+  queryOptions({
+    queryKey: ["activities", "reports", start, end],
+    queryFn: async () => {
+      const rows: Pick<Activity, "activity_type" | "owner_name" | "due_date" | "status">[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("activities")
+          .select("id,activity_type,owner_name,due_date,status")
+          .eq("activity_type", "Task")
+          .gte("due_date", indiaDayBounds(start).start)
+          .lt("due_date", indiaDayBounds(end).end)
+          .order("due_date")
+          .order("id")
+          .range(from, from + 999);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 1000) return rows;
+      }
     },
   });
 export function reportCsv(rows: Record<string, string | number | null>[]) {
