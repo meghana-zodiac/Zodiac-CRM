@@ -1,7 +1,6 @@
 import { Fragment } from "react";
 import { AGREEMENT_FIELDS, type AgreementDraft } from "@/lib/agreement-details";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 export function AgreementForm({
   value,
   onChange,
@@ -18,9 +17,7 @@ export function AgreementForm({
               {f.group}
             </h3>
           )}
-          <label
-            className={`block space-y-1 text-sm ${f.type === "textarea" ? "sm:col-span-2" : ""}`}
-          >
+          <label className="block space-y-1 text-sm">
             {f.label}
             {"options" in f ? (
               <select
@@ -33,11 +30,6 @@ export function AgreementForm({
                   <option key={v}>{v}</option>
                 ))}
               </select>
-            ) : f.type === "textarea" ? (
-              <Textarea
-                value={value[f.name]}
-                onChange={(e) => onChange({ ...value, [f.name]: e.target.value })}
-              />
             ) : (
               <Input
                 type={f.type}

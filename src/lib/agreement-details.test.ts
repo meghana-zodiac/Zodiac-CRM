@@ -11,12 +11,7 @@ describe("agreement fields", () => {
     expect(draft.recruitment_fee).toBe("8.33%");
     expect(draft.payment_days).toBe("30");
     expect(draft.replacement_days).toBe("90");
-    for (const field of [
-      "agreement_date",
-      "effective_date",
-      "signing_status",
-      "replacement_conditions",
-    ] as const)
+    for (const field of ["agreement_date", "effective_date", "signing_status"] as const)
       expect(draft[field]).toBe("");
   });
   it("does not flatten tiered recruitment fees into one guessed rate", () => {
@@ -48,10 +43,19 @@ describe("agreement fields", () => {
       fee_basis: "Historic basis",
       gst: "Applicable",
       replacement_starts_from: "Joining",
+      payment_starts_from: "Invoice date",
+      replacement_conditions: "Previous condition",
       payment_days: "30",
     };
     const draft = agreementDraft(stored);
-    for (const key of ["ctc_range", "fee_basis", "gst", "replacement_starts_from"])
+    for (const key of [
+      "ctc_range",
+      "fee_basis",
+      "gst",
+      "replacement_starts_from",
+      "payment_starts_from",
+      "replacement_conditions",
+    ])
       expect(draft).not.toHaveProperty(key);
     expect(mergeAgreementDetails(stored, { ...draft, payment_days: "45" })).toMatchObject({
       ...stored,

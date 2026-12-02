@@ -466,7 +466,7 @@ export function ClientDetails({
           <dl className="mt-5 grid gap-5 sm:grid-cols-2">
             <Detail label="Assigned recruiter">{contract?.recruiter}</Detail>
             {AGREEMENT_FIELDS.map((field) => (
-              <Detail key={field.name} label={field.label} full={field.type === "textarea"}>
+              <Detail key={field.name} label={field.label}>
                 {field.type === "date"
                   ? formatDateOnly(agreement[field.name])
                   : agreement[field.name]}
