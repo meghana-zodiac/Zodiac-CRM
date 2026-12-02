@@ -29,13 +29,14 @@ function Phone({ value, board = false }: { value: string; board?: boolean }) {
             </a>
             {!board && (
               <a
-                className="rounded-md border border-border px-2 py-1 text-xs text-primary"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border hover:bg-emerald-50"
                 href={`https://wa.me/${wa}`}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`WhatsApp ${number.trim()}`}
+                title="Open WhatsApp"
               >
-                WhatsApp
+                <img src="/whatsapp.svg" alt="" aria-hidden="true" className="size-5" />
               </a>
             )}
           </span>
