@@ -1,3 +1,6 @@
+import { ClientContacts } from "@/components/crm/client-contacts";
+import { ClientUpdateDialog } from "@/components/crm/client-update-dialog";
+import { matchesCrmOwner } from "@/lib/crm-owner";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -45,7 +48,18 @@ export const Route = createFileRoute("/accounts")({
 
 function AccountsPage() {
   const queryClient = useQueryClient();
-  const { isAdmin } = useCrmIdentity();
+  const { isAdmin, member } = useCrmIdentity();
+  const creationFields = useMemo(
+    () =>
+      clientCreationFields.map((field) =>
+        field.name === "owner_name" && member
+          ? { ...field, defaultValue: member.display_name }
+          : field,
+      ),
+    [member],
+  );
+  const [section, setSection] = useState<"overview" | "contract">("overview");
+  const [updating, setUpdating] = useState<Account | null>(null);
   const runCeipalSync = useServerFn(syncCeipalClients);
   const accounts = useQuery(accountsQuery());
   const contacts = useQuery(contactsQuery());
@@ -103,6 +117,18 @@ function AccountsPage() {
               c?.source_organisation,
               c?.source_sector,
               c?.contact_names,
+              ...(contacts.data ?? [])
+                .filter((contact) => contact.account_id === a.id)
+                .flatMap((contact) => [
+                  contact.first_name,
+                  contact.last_name,
+                  contact.title,
+                  contact.phone,
+                  contact.phone_2,
+                  contact.landline,
+                  contact.email,
+                  ...(contact.email_addresses ?? []),
+                ]),
             ].some((value) => value?.toLowerCase().includes(term)))
         );
       })
@@ -160,19 +186,25 @@ function AccountsPage() {
         }
       />
       <div className="min-w-0 flex-1 p-4 sm:p-5">
-        <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          Additional filter
-          <select
-            aria-label="Additional client filter"
-            className="h-10 rounded-md border border-input bg-surface px-3"
-            value={systemFilter}
-            onChange={(e) => setSystemFilter(e.target.value)}
-          >
-            <option value="all">All clients</option>
-            <option value="with-deals">With open deals</option>
-            <option value="no-contacts">Missing linked contacts</option>
-          </select>
-        </label>
+        <details className="mb-4 rounded-lg border border-border p-3">
+          <summary className="cursor-pointer text-sm text-muted-foreground">More filters</summary>
+          <div className="mt-3">
+            {" "}
+            <label className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+              Additional filter
+              <select
+                aria-label="Additional client filter"
+                className="h-10 rounded-md border border-input bg-surface px-3"
+                value={systemFilter}
+                onChange={(e) => setSystemFilter(e.target.value)}
+              >
+                <option value="all">All clients</option>
+                <option value="with-deals">With open deals</option>
+                <option value="no-contacts">Missing linked contacts</option>
+              </select>
+            </label>
+          </div>
+        </details>
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Client activity status">
           {(
             [
@@ -231,18 +263,15 @@ function AccountsPage() {
                         type="button"
                         className="min-w-0 flex-1 p-4 text-left"
                         aria-pressed={viewing?.id === a.id}
-                        onClick={() => setViewingId(a.id)}
+                        onClick={() => {
+                          setSection("overview");
+                          setViewingId(a.id);
+                        }}
+                        onDoubleClick={() => editAccount(a)}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <span className="break-words text-sm font-semibold">{a.name}</span>
                           <ClientActivityStatus status={c?.activity_status} />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {c?.source_sector ?? a.industry ?? "Industry not set"}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                          <span>BD owner: {c?.owner_name ?? a.owner_name ?? "Not assigned"}</span>
-                          {c?.recruiter ? <span>Recruiter: {c.recruiter}</span> : null}
                         </div>
                       </button>
                       <div className="pr-2 pt-3">
@@ -254,14 +283,75 @@ function AccountsPage() {
                         />
                       </div>
                     </div>
+                    <div className="px-4 pb-4">
+                      <ClientContacts
+                        account={a}
+                        contacts={contacts.data ?? []}
+                        contract={c}
+                        canEdit={Boolean(
+                          member &&
+                          (isAdmin ||
+                            matchesCrmOwner(member.display_name, c?.owner_name ?? a.owner_name)),
+                        )}
+                      />
+                      {contacts.isError && (
+                        <p role="alert" className="mt-2 text-sm text-destructive">
+                          Contacts could not load.{" "}
+                          <button className="underline" onClick={() => void contacts.refetch()}>
+                            Retry
+                          </button>
+                        </p>
+                      )}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {member &&
+                          (isAdmin ||
+                            matchesCrmOwner(
+                              member.display_name,
+                              c?.owner_name ?? a.owner_name,
+                            )) && (
+                            <Button size="sm" onClick={() => setUpdating(a)}>
+                              Add update
+                            </Button>
+                          )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSection("contract");
+                            setViewingId(a.id);
+                          }}
+                        >
+                          Contract details
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setSection("overview");
+                            setViewingId(a.id);
+                          }}
+                        >
+                          More details
+                        </Button>
+                      </div>
+                    </div>
                   </article>
                 );
               })}
             </div>
             {viewing && !isMobile ? (
               <div className="sticky top-4 max-h-[80vh] min-w-0 self-start overflow-y-auto">
+                <Button
+                  className="mb-2"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setViewingId(null)}
+                >
+                  Close details
+                </Button>
                 <ClientDetails
-                  key={viewing.id}
+                  key={`${viewing.id}:${section}`}
+                  initialSection={section}
                   account={viewing}
                   contract={contractMap.get(viewing.id)}
                   contacts={contacts.data ?? []}
@@ -282,11 +372,12 @@ function AccountsPage() {
           <SheetContent className="w-full overflow-y-auto">
             <SheetHeader className="mb-3 pr-7">
               <SheetTitle>Client details</SheetTitle>
-              <SheetDescription>Overview, contract status and contacts.</SheetDescription>
+              <SheetDescription>Contacts, contract details and updates.</SheetDescription>
             </SheetHeader>
             {viewing ? (
               <ClientDetails
-                key={viewing.id}
+                key={`${viewing.id}:${section}`}
+                initialSection={section}
                 account={viewing}
                 contract={contractMap.get(viewing.id)}
                 contacts={contacts.data ?? []}
@@ -301,7 +392,7 @@ function AccountsPage() {
         onOpenChange={setDialogOpen}
         table="accounts"
         title={editing ? "Edit Client" : "Create Client"}
-        fields={editing ? accountFields : clientCreationFields}
+        fields={editing ? accountFields : creationFields}
         record={editing}
         invalidateKeys={[
           "accounts",
@@ -311,6 +402,14 @@ function AccountsPage() {
           "client-contract-history",
         ]}
       />
+      {updating && (
+        <ClientUpdateDialog
+          accountId={updating.id}
+          name={updating.name}
+          owner={contractMap.get(updating.id)?.owner_name ?? updating.owner_name ?? ""}
+          onClose={() => setUpdating(null)}
+        />
+      )}
       <AccountImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}

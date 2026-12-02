@@ -211,7 +211,8 @@ export function RecordDialog({
     Object.entries(values).some(([key, value]) => key.startsWith("contract.") && value.trim());
   const missingContractSelection =
     hasContractDetails &&
-    (!values["contract.activity_status"]?.trim() || !values["owner_name"]?.trim());
+    (!values["contract.activity_status"]?.trim() ||
+      !(values["owner_name"] || fixedValues?.["owner_name"]));
   const contractPreview = commercialTerms(values["contract.terms"] ?? null);
   const [pasteText, setPasteText] = useState("");
   const [pasteConflicts, setPasteConflicts] = useState<PasteConflict[]>([]);
@@ -480,9 +481,9 @@ export function RecordDialog({
       const payload: Record<string, unknown> = {};
       for (const field of visibleFields) {
         const raw = values[field.name]?.trim() ?? "";
-        // Lead layout changes must not rewrite collapsed or otherwise unedited values.
+        // Collapsed or unedited client/contact/lead values must never be rewritten.
         if (
-          table === "leads" &&
+          ["leads", "accounts", "contacts"].includes(table) &&
           record?.["id"] &&
           raw === toInputValue(field.type ?? "text", readPath(record, field.name)).trim()
         )
@@ -497,7 +498,7 @@ export function RecordDialog({
           if (record?.["id"]) writePath(payload, field.name, null);
           continue;
         }
-        if (table === "accounts" && field.name === "email_addresses")
+        if ((table === "accounts" || table === "contacts") && field.name === "email_addresses")
           writePath(payload, field.name, extractEmails(raw));
         else if (field.type === "number") writePath(payload, field.name, Number(raw));
         else if (field.type === "datetime")
@@ -828,16 +829,30 @@ export function RecordDialog({
           </details>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          {visibleFields.filter((field) => !field.moreDetails).map(renderField)}
+          {visibleFields
+            .filter((field) => !field.moreDetails && !field.name.startsWith("contract."))
+            .map(renderField)}
         </div>
-        {visibleFields.some((field) => field.moreDetails) ? (
+        {visibleFields.some((field) => field.moreDetails && !field.name.startsWith("contract.")) ? (
           <details className="rounded-lg border border-border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-semibold">More details</summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {visibleFields.filter((field) => field.moreDetails).map(renderField)}
+              {visibleFields
+                .filter((field) => field.moreDetails && !field.name.startsWith("contract."))
+                .map(renderField)}
             </div>
           </details>
         ) : null}
+        {includesContract && (
+          <details className="rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-semibold">
+              Contract details (optional)
+            </summary>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {visibleFields.filter((field) => field.name.startsWith("contract.")).map(renderField)}
+            </div>
+          </details>
+        )}
         {includesContract ? (
           <ClientContactRows
             rows={clientContacts}

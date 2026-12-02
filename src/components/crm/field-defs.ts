@@ -152,18 +152,36 @@ export const serviceDetailFields = (dependsOn: string): FieldDef[] => [
 
 export const accountFields: FieldDef[] = [
   { name: "name", label: "Client name", required: true },
-  { name: "onboarded_on", label: "Confirmed onboarding date", type: "date" },
-  { name: "priority", label: "Priority", type: "select", options: opts(LEAD_PRIORITIES) },
-  { name: "industry", label: "Industry" },
-  { name: "client_type", label: "Engagement type", type: "select", options: opts(CLIENT_TYPES) },
-  { name: "city", label: "City" },
-  { name: "website", label: "Website" },
+  { name: "onboarded_on", label: "Confirmed onboarding date", type: "date", moreDetails: true },
+  {
+    name: "priority",
+    label: "Priority",
+    type: "select",
+    options: opts(LEAD_PRIORITIES),
+    moreDetails: true,
+  },
+  { name: "industry", label: "Industry", moreDetails: true },
+  {
+    name: "client_type",
+    label: "Engagement type",
+    type: "select",
+    options: opts(CLIENT_TYPES),
+    moreDetails: true,
+  },
+  { name: "city", label: "City", moreDetails: true },
+  { name: "website", label: "Website", moreDetails: true },
   { name: "phone", label: "Phone 1", type: "tel" },
   { name: "phone_2", label: "Phone 2", type: "tel" },
   { name: "landline", label: "Landline", type: "tel" },
   { name: "email_addresses", label: "Company / shared emails", type: "textarea", span: 2 },
-  { name: "notes", label: "Company remarks / proposal history", type: "textarea", span: 2 },
-  ownerField,
+  {
+    name: "notes",
+    label: "Company remarks / proposal history",
+    type: "textarea",
+    span: 2,
+    moreDetails: true,
+  },
+  { ...ownerField, moreDetails: true },
 ];
 
 export const clientCreationFields: FieldDef[] = [
@@ -174,12 +192,23 @@ export const clientCreationFields: FieldDef[] = [
     type: "select",
     options: opts(["Active", "Non-active"]),
   },
-  { name: "contract.recruiter", label: "Assigned recruiter" },
-  { name: "contract.approach_date", label: "Approach date(s)" },
-  { name: "contract.visit_date", label: "Visit date", type: "date" },
-  { name: "contract.mandate_received_date", label: "Mandate received date", type: "date" },
-  { name: "contract.terms", label: "Commercial terms", type: "textarea", span: 2 },
-  { name: "contract.notes", label: "Remarks", type: "textarea", span: 2 },
+  { name: "contract.recruiter", label: "Assigned recruiter", moreDetails: true },
+  { name: "contract.approach_date", label: "Approach date(s)", moreDetails: true },
+  { name: "contract.visit_date", label: "Visit date", type: "date", moreDetails: true },
+  {
+    name: "contract.mandate_received_date",
+    label: "Mandate received date",
+    type: "date",
+    moreDetails: true,
+  },
+  {
+    name: "contract.terms",
+    label: "Commercial terms",
+    type: "textarea",
+    span: 2,
+    moreDetails: true,
+  },
+  { name: "contract.notes", label: "Remarks", type: "textarea", span: 2, moreDetails: true },
 ];
 
 export const leadFields: FieldDef[] = [
