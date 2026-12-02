@@ -1,3 +1,4 @@
+import { localDateTimeInput } from "@/lib/date-time-input";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ContactRound } from "lucide-react";
@@ -154,7 +155,7 @@ function parseVCard(text: string): AddressBookContact | null {
 
 function toInputValue(type: FieldType, raw: unknown): string {
   if (raw === null || raw === undefined) return "";
-  if (type === "datetime") return new Date(String(raw)).toISOString().slice(0, 16);
+  if (type === "datetime") return localDateTimeInput(raw);
   if (type === "date") return toDateInputValue(String(raw));
   return String(raw);
 }
@@ -486,9 +487,9 @@ export function RecordDialog({
       let payload: Record<string, unknown> = {};
       for (const field of visibleFields) {
         const raw = values[field.name]?.trim() ?? "";
-        // Collapsed or unedited client/contact/lead values must never be rewritten.
+        // Preserve unedited record values, including exact timestamp seconds and DST offsets.
         if (
-          ["leads", "accounts", "contacts"].includes(table) &&
+          (["leads", "accounts", "contacts"].includes(table) || field.type === "datetime") &&
           record?.["id"] &&
           raw === toInputValue(field.type ?? "text", readPath(record, field.name)).trim()
         )
