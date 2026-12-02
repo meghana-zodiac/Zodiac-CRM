@@ -317,13 +317,13 @@ export function ClientDetails({
   contract,
   contacts,
   onEditAccount,
-  initialSection = "overview",
+  initialSection = "contacts",
 }: {
   account: Account;
   contract?: ClientContract | undefined;
   contacts: Contact[];
   onEditAccount: () => void;
-  initialSection?: "overview" | "contract";
+  initialSection?: "overview" | "contract" | "contacts";
 }) {
   const [editing, setEditing] = useState(false);
   const [addingUpdate, setAddingUpdate] = useState(false);
@@ -348,14 +348,6 @@ export function ClientDetails({
       <div className="mt-2">
         <ClientActivityStatus status={contract?.activity_status} />
       </div>
-      <div className="mt-4">
-        <ClientContacts
-          account={account}
-          contacts={contacts}
-          contract={contract}
-          canEdit={Boolean(canEdit)}
-        />
-      </div>
       {canEdit && (
         <Button className="mt-4" onClick={() => setAddingUpdate(true)}>
           Add update
@@ -363,9 +355,21 @@ export function ClientDetails({
       )}
       <Tabs defaultValue={initialSection} className="mt-4">
         <TabsList className="flex h-auto flex-wrap justify-start">
+          <TabsTrigger value="contacts">Contacts</TabsTrigger>
           <TabsTrigger value="contract">Contract details</TabsTrigger>
           <TabsTrigger value="overview">More details</TabsTrigger>
         </TabsList>
+        <TabsContent value="contacts">
+          {" "}
+          <div className="mt-4">
+            <ClientContacts
+              account={account}
+              contacts={contacts}
+              contract={contract}
+              canEdit={Boolean(canEdit)}
+            />
+          </div>
+        </TabsContent>
         <TabsContent value="overview">
           <dl className="mt-5 grid gap-5 sm:grid-cols-2">
             <Detail label="BD owner">{owner}</Detail>
