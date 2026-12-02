@@ -3,7 +3,9 @@ import { ClientPerformanceActions } from "./client-performance-actions";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { DesktopContactActions } from "./desktop-contact-actions";
+import { ClientContacts } from "./client-contacts";
+import { ClientUpdateDialog } from "./client-update-dialog";
+import { clientUpdatesQuery } from "@/lib/client-updates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -315,13 +317,17 @@ export function ClientDetails({
   contract,
   contacts,
   onEditAccount,
+  initialSection = "overview",
 }: {
   account: Account;
   contract?: ClientContract | undefined;
   contacts: Contact[];
   onEditAccount: () => void;
+  initialSection?: "overview" | "contract";
 }) {
   const [editing, setEditing] = useState(false);
+  const [addingUpdate, setAddingUpdate] = useState(false);
+  const updates = useQuery(clientUpdatesQuery(account.id));
   const history = useQuery(contractHistoryQuery(contract?.id));
   const members = useQuery(bdTeamMembersQuery());
   const email = useQuery(currentUserEmailQuery());
@@ -333,7 +339,6 @@ export function ClientDetails({
     member &&
     (member.access_role === "primary_admin" || matchesCrmOwner(member.display_name, owner));
   const terms = commercialTerms(contract?.terms ?? null);
-  const linkedContacts = contacts.filter((contact) => contact.account_id === account.id);
   return (
     <section
       className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-panel sm:p-5"
@@ -343,24 +348,23 @@ export function ClientDetails({
       <div className="mt-2">
         <ClientActivityStatus status={contract?.activity_status} />
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {[
-          account.city,
-          account.priority ? `${account.priority} priority` : null,
-          account.landline ? `Board: ${account.landline}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {account.email_addresses?.length ? (
-        <p className="mt-1 break-all text-sm">{account.email_addresses.join(" · ")}</p>
-      ) : null}
-      <ClientPerformanceActions key={account.id} account={account} canEdit={Boolean(canEdit)} />
-      <Tabs defaultValue={linkedContacts.length ? "contacts" : "contract"} className="mt-4">
+      <div className="mt-4">
+        <ClientContacts
+          account={account}
+          contacts={contacts}
+          contract={contract}
+          canEdit={Boolean(canEdit)}
+        />
+      </div>
+      {canEdit && (
+        <Button className="mt-4" onClick={() => setAddingUpdate(true)}>
+          Add update
+        </Button>
+      )}
+      <Tabs defaultValue={initialSection} className="mt-4">
         <TabsList className="flex h-auto flex-wrap justify-start">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="contract">Contract Status</TabsTrigger>
-          <TabsTrigger value="contacts">Contacts</TabsTrigger>
+          <TabsTrigger value="contract">Contract details</TabsTrigger>
+          <TabsTrigger value="overview">More details</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <dl className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -385,12 +389,47 @@ export function ClientDetails({
               </Detail>
             )}
           </dl>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <DesktopContactActions phone={account.phone ?? account.phone_2} />
-          </div>
           <Button className="mt-5" variant="outline" onClick={onEditAccount}>
             Edit client
           </Button>
+          <details className="mt-4 rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              Proposal and onboarding tracking
+            </summary>
+            <ClientPerformanceActions
+              key={account.id}
+              account={account}
+              canEdit={Boolean(canEdit)}
+            />
+          </details>
+          <details className="mt-4 rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              Recent updates and follow-ups
+            </summary>
+            {updates.isPending ? (
+              <p className="mt-3 text-sm">Loading updates…</p>
+            ) : updates.error ? (
+              <Button variant="outline" onClick={() => void updates.refetch()}>
+                Retry updates
+              </Button>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {(updates.data ?? []).map((item) => (
+                  <li key={item.id} className="border-t border-border pt-2 text-sm">
+                    <p className="font-medium">{item.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.status} ·{" "}
+                      {new Date(item.due_date ?? item.created_at).toLocaleString("en-IN")}
+                    </p>
+                    <p className="whitespace-pre-wrap">{item.notes}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {!updates.isPending && !updates.error && !updates.data?.length && (
+              <p className="mt-3 text-sm text-muted-foreground">No updates recorded yet.</p>
+            )}
+          </details>
         </TabsContent>
         <TabsContent value="contract">
           {contract ? (
@@ -436,8 +475,8 @@ export function ClientDetails({
             </p>
           )}
           {contract ? (
-            <div className="mt-6 border-t border-border pt-4">
-              <h3 className="text-sm font-semibold">Change history</h3>
+            <details className="mt-6 border-t border-border pt-4">
+              <summary className="cursor-pointer text-sm font-semibold">Change history</summary>
               {history.isLoading ? (
                 <p className="mt-2 text-sm">Loading history…</p>
               ) : history.isError ? (
@@ -477,59 +516,18 @@ export function ClientDetails({
                   })}
                 </ol>
               )}
-            </div>
+            </details>
           ) : null}
         </TabsContent>
-        <TabsContent value="contacts">
-          <div className="mt-5 space-y-5">
-            {linkedContacts.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr>
-                      {["HR / contact name", "Designation", "Mobile", "Telephone", "Email(s)"].map(
-                        (label) => (
-                          <th key={label} className="border-b p-2">
-                            {label}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {linkedContacts.map((c) => (
-                      <tr key={c.id}>
-                        <td className="border-b p-2">
-                          {[c.first_name, c.last_name].filter(Boolean).join(" ")}
-                        </td>
-                        <td className="border-b p-2">{c.title || "—"}</td>
-                        <td className="border-b p-2">{c.phone || "—"}</td>
-                        <td className="border-b p-2">{c.landline || "—"}</td>
-                        <td className="whitespace-pre-wrap break-all border-b p-2">
-                          {c.email_addresses?.length
-                            ? c.email_addresses.join("\n")
-                            : c.email || "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-            {contract?.contact_names ? (
-              <dl className="grid gap-5">
-                <Detail label="Contact people from tracker">{contract.contact_names}</Detail>
-                <Detail label="Designation(s)">{contract.contact_designations}</Detail>
-                <Detail label="Mobile numbers">{contract.mobile_numbers}</Detail>
-                <Detail label="Telephone numbers">{contract.landline_numbers}</Detail>
-                <Detail label="Email addresses">{contract.email_addresses}</Detail>
-              </dl>
-            ) : !linkedContacts.length ? (
-              <p className="text-sm text-muted-foreground">No contact details recorded.</p>
-            ) : null}
-          </div>
-        </TabsContent>
       </Tabs>
+      {addingUpdate && (
+        <ClientUpdateDialog
+          accountId={account.id}
+          name={account.name}
+          owner={owner}
+          onClose={() => setAddingUpdate(false)}
+        />
+      )}
       {editing ? (
         <ContractEditor
           account={account}
