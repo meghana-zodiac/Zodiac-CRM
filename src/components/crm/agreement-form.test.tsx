@@ -11,18 +11,18 @@ describe("agreement form", () => {
       "Agreement date",
       "Effective date",
       "Signing status",
-      "CTC range",
       "Recruitment fee (%)",
-      "Fee calculation basis",
       "Payment period (days)",
       "Payment timeline starts from",
-      "GST applicability",
       "Replacement guarantee (days)",
-      "Replacement period starts from",
       "Replacement conditions",
     ])
       expect(html).toContain(label);
     for (const label of [
+      "CTC range",
+      "Fee calculation basis",
+      "GST applicability",
+      "Replacement period starts from",
       "Visit date",
       "Approach date",
       "Mandate received",

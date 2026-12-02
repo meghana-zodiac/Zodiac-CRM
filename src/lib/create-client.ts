@@ -1,4 +1,4 @@
-import { agreementDraft, validateAgreement } from "./agreement-details";
+import { agreementDraft, mergeAgreementDetails } from "./agreement-details";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTRACT_FIELD_LABELS } from "./contract-smart-paste";
 import type { Json } from "@/integrations/supabase/types";
@@ -13,7 +13,8 @@ export function prepareClientCreation(id: string, payload: Record<string, unknow
     Object.keys(CONTRACT_FIELD_LABELS).map((key) => [key, String(input[key] ?? "").trim() || null]),
   );
   if (structured)
-    details["agreement_details"] = validateAgreement(
+    details["agreement_details"] = mergeAgreementDetails(
+      input["agreement_details"] as Json,
       agreementDraft(input["agreement_details"] as Json, String(input["terms"] ?? "")),
     );
   const hasContract = Object.entries(details).some(([key, value]) =>

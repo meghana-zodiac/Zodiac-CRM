@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { agreementDraft, parseAgreementPaste, validateAgreement } from "@/lib/agreement-details";
+import {
+  agreementDraft,
+  parseAgreementPaste,
+  mergeAgreementDetails,
+} from "@/lib/agreement-details";
 import { saveClientContract, type ClientContract } from "@/lib/client-contracts";
 import { AgreementForm } from "./agreement-form";
 import { Button } from "@/components/ui/button";
@@ -38,7 +42,7 @@ export function AgreementEditor({
     mutationFn: () =>
       saveClientContract(contract, accountId, owner, {
         recruiter: recruiter.trim() || null,
-        agreement_details: validateAgreement(draft),
+        agreement_details: mergeAgreementDetails(contract?.agreement_details, draft),
       }),
     onSuccess: async () => {
       await Promise.all(

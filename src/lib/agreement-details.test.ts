@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { agreementDraft, parseAgreementPaste, validateAgreement } from "./agreement-details";
+import {
+  agreementDraft,
+  parseAgreementPaste,
+  validateAgreement,
+  mergeAgreementDetails,
+} from "./agreement-details";
 describe("agreement fields", () => {
   it("carries over only explicit historical fee and periods, without guessing dates or conditions", () => {
     const draft = agreementDraft(undefined, "8.33% I Pay 30 Days I Replace 90 Days");
@@ -10,11 +15,7 @@ describe("agreement fields", () => {
       "agreement_date",
       "effective_date",
       "signing_status",
-      "ctc_range",
-      "fee_basis",
-      "gst",
       "replacement_conditions",
-      "replacement_starts_from",
     ] as const)
       expect(draft[field]).toBe("");
   });
@@ -34,13 +35,28 @@ describe("agreement fields", () => {
   });
   it("parses labelled day-first dates while preserving existing conflicting values", () => {
     const result = parseAgreementPaste(
-      "Agreement date: 25.11.2026\nGST applicability: Applicable\nPayment period (days): 30\nUnknown: keep for review",
+      "Agreement date: 25.11.2026\nPayment period (days): 30\nUnknown: keep for review",
       { ...agreementDraft(undefined), payment_days: "45" },
     );
     expect(result.draft.agreement_date).toBe("2026-11-25");
-    expect(result.draft.gst).toBe("Applicable");
     expect(result.draft.payment_days).toBe("45");
     expect(result.review).toHaveLength(2);
+  });
+  it("retains hidden saved fields without putting them back in the visible draft", () => {
+    const stored = {
+      ctc_range: "Historic range",
+      fee_basis: "Historic basis",
+      gst: "Applicable",
+      replacement_starts_from: "Joining",
+      payment_days: "30",
+    };
+    const draft = agreementDraft(stored);
+    for (const key of ["ctc_range", "fee_basis", "gst", "replacement_starts_from"])
+      expect(draft).not.toHaveProperty(key);
+    expect(mergeAgreementDetails(stored, { ...draft, payment_days: "45" })).toMatchObject({
+      ...stored,
+      payment_days: "45",
+    });
   });
   it("rejects invalid dates, negative/fractional periods and invalid statuses", () => {
     for (const patch of [
