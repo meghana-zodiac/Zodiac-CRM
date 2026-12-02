@@ -129,6 +129,20 @@ describe("performance screens", () => {
     expect(html).toContain("No manual report");
     expect(html).not.toContain("debarati d");
   });
+  it("offers all five date modes without another executive filter", () => {
+    const html = renderToStaticMarkup(<DailyPerformanceModule />);
+    for (const mode of ["Today", "Single date", "This month", "Choose month", "Custom range"])
+      expect(html).toContain(mode);
+    expect(html).toContain('value="today" selected=""');
+    expect(html).not.toContain('aria-label="Executive"');
+  });
+  it("keeps admin All Members as a combined BD view with per-person editing disabled", () => {
+    state.admin = true;
+    const html = renderToStaticMarkup(<DailyPerformanceModule />);
+    expect(html).toContain("All BD members");
+    expect(html).toContain("Choose an executive in the top member tabs");
+    expect(html).not.toContain("987654");
+  });
   it("scopes company rows to the executive even if a broader result is supplied", () => {
     const html = renderToStaticMarkup(<TeamPerformanceModule />);
     expect(html).toContain("Own company");

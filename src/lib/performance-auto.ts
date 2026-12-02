@@ -12,23 +12,40 @@ export type AutoPerformance = {
   event_date: string;
   metrics: Record<string, number>;
 };
-export const automaticPerformanceQuery = (month: string, ytd = false) =>
+async function fetchAutomaticPerformance(start: string, end: string) {
+  const rows: AutoPerformance[] = [];
+  // Month-sized windows stay below the RPC date limit and response row cap.
+  // Inclusive chunks do not overlap, so boundary dates are counted once.
+  for (let cursor = start; cursor <= end;) {
+    const next = new Date(`${cursor}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 30);
+    const chunkEnd = next.toISOString().slice(0, 10) < end ? next.toISOString().slice(0, 10) : end;
+    const { data, error } = await supabase.rpc("performance_auto_counts", {
+      p_start: cursor,
+      p_end: chunkEnd,
+    });
+    if (error) throw error;
+    rows.push(...(data ?? []).map((r) => ({ ...r, metrics: r.metrics as Record<string, number> })));
+    const following = new Date(`${chunkEnd}T00:00:00Z`);
+    following.setUTCDate(following.getUTCDate() + 1);
+    cursor = following.toISOString().slice(0, 10);
+  }
+  return rows;
+}
+export const automaticPerformanceRangeQuery = (start: string, end: string) =>
   queryOptions({
+    queryKey: ["performance-auto", "range", start, end],
+    refetchInterval: 30000,
+    queryFn: () => fetchAutomaticPerformance(start, end),
+  });
+export const automaticPerformanceQuery = (month: string, ytd = false) => {
+  const { start, end } = periodRange(month, ytd);
+  return queryOptions({
     queryKey: ["performance-auto", month, ytd],
     refetchInterval: 30000,
-    queryFn: async () => {
-      const { start, end } = periodRange(month, ytd);
-      const { data, error } = await supabase.rpc("performance_auto_counts", {
-        p_start: start,
-        p_end: end,
-      });
-      if (error) throw error;
-      return (data ?? []).map((r) => ({
-        ...r,
-        metrics: r.metrics as Record<string, number>,
-      })) as AutoPerformance[];
-    },
+    queryFn: () => fetchAutomaticPerformance(start, end),
   });
+};
 export function resolvedDaily(
   row: PerformanceDaily | undefined,
   automatic: Record<string, number> | undefined,
