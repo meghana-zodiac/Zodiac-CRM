@@ -209,9 +209,12 @@ export function RecordDialog({
   const hasContractDetails =
     includesContract &&
     Object.entries(values).some(([key, value]) => key.startsWith("contract.") && value.trim());
+  const structuredContract = effectiveFields.some((field) =>
+    field.name.startsWith("contract.agreement_details."),
+  );
   const missingContractSelection =
     hasContractDetails &&
-    (!values["contract.activity_status"]?.trim() ||
+    ((!structuredContract && !values["contract.activity_status"]?.trim()) ||
       !(values["owner_name"] || fixedValues?.["owner_name"]));
   const contractPreview = commercialTerms(values["contract.terms"] ?? null);
   const [pasteText, setPasteText] = useState("");
@@ -519,6 +522,10 @@ export function RecordDialog({
       if (record?.["id"]) {
         if (Object.keys(payload).length) await updateRecord(table, String(record["id"]), payload);
       } else if (includesContract) {
+        if (structuredContract && payload["contract"] && typeof payload["contract"] === "object") {
+          const contract = payload["contract"] as Record<string, unknown>;
+          contract["agreement_details"] ??= {};
+        }
         await createClientGroup(clientCreationId, payload, clientContacts);
       } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -545,14 +552,14 @@ export function RecordDialog({
       <Fragment key={field.name}>
         {field.name === "contract.activity_status" ? (
           <div className="border-t border-border pt-4 sm:col-span-2">
-            <h3 className="text-sm font-semibold">Contract Status (optional)</h3>
+            <h3 className="text-sm font-semibold">Client tracking (optional)</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Add these details now to save the client and contract together. Leave this section
               empty to add them later.
             </p>
             {missingContractSelection ? (
               <p className="mt-2 text-xs text-destructive">
-                Choose a BD owner and client activity status to save the contract details.
+                Choose a BD owner to save the contract details.
               </p>
             ) : null}
           </div>
@@ -833,12 +840,17 @@ export function RecordDialog({
             .filter((field) => !field.moreDetails && !field.name.startsWith("contract."))
             .map(renderField)}
         </div>
-        {visibleFields.some((field) => field.moreDetails && !field.name.startsWith("contract.")) ? (
+        {visibleFields.some(
+          (field) => field.moreDetails && !field.name.startsWith("contract.agreement_details."),
+        ) ? (
           <details className="rounded-lg border border-border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-semibold">More details</summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {visibleFields
-                .filter((field) => field.moreDetails && !field.name.startsWith("contract."))
+                .filter(
+                  (field) =>
+                    field.moreDetails && !field.name.startsWith("contract.agreement_details."),
+                )
                 .map(renderField)}
             </div>
           </details>
@@ -849,7 +861,13 @@ export function RecordDialog({
               Contract details (optional)
             </summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {visibleFields.filter((field) => field.name.startsWith("contract.")).map(renderField)}
+              {visibleFields
+                .filter(
+                  (field) =>
+                    field.name === "contract.recruiter" ||
+                    field.name.startsWith("contract.agreement_details."),
+                )
+                .map(renderField)}
             </div>
           </details>
         )}

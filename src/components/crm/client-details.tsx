@@ -1,3 +1,5 @@
+import { AgreementEditor } from "./agreement-editor";
+import { AGREEMENT_FIELDS, agreementDraft } from "@/lib/agreement-details";
 import { matchesCrmOwner } from "@/lib/crm-owner";
 import { ClientPerformanceActions } from "./client-performance-actions";
 import { useState } from "react";
@@ -35,7 +37,7 @@ import {
   type ContractPasteResult,
 } from "@/lib/contract-smart-paste";
 
-export function ClientActivityStatus({ status }: { status?: string | undefined }) {
+export function ClientActivityStatus({ status }: { status?: string | null | undefined }) {
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${status === "Active" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground"}`}
@@ -127,7 +129,7 @@ function ContractEditor({
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{contract ? "Edit Contract Details" : "Add Contract Details"}</DialogTitle>
+          <DialogTitle>{contract ? "Edit Client Tracking" : "Add Client Tracking"}</DialogTitle>
           <DialogDescription>
             {account.name} · BD owner: {owner}
           </DialogDescription>
@@ -241,7 +243,7 @@ function ContractEditor({
                 id="contract-status"
                 required
                 className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={draft.activity_status}
+                value={draft.activity_status ?? ""}
                 onChange={(e) => setDraft({ ...draft, activity_status: e.target.value })}
               >
                 <option value="" disabled>
@@ -326,6 +328,7 @@ export function ClientDetails({
   initialSection?: "overview" | "contract" | "contacts";
 }) {
   const [editing, setEditing] = useState(false);
+  const [tracking, setTracking] = useState(false);
   const [addingUpdate, setAddingUpdate] = useState(false);
   const updates = useQuery(clientUpdatesQuery(account.id));
   const history = useQuery(contractHistoryQuery(contract?.id));
@@ -338,7 +341,7 @@ export function ClientDetails({
   const canEdit =
     member &&
     (member.access_role === "primary_admin" || matchesCrmOwner(member.display_name, owner));
-  const terms = commercialTerms(contract?.terms ?? null);
+  const agreement = agreementDraft(contract?.agreement_details, contract?.terms);
   return (
     <section
       className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-panel sm:p-5"
@@ -398,6 +401,30 @@ export function ClientDetails({
           </Button>
           <details className="mt-4 rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm font-medium">
+              Client tracking and previous remarks
+            </summary>
+            <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Detail label="Client activity status">{contract?.activity_status}</Detail>
+              <Detail label="Approach date(s)">{contract?.approach_date}</Detail>
+              <Detail label="Visit date">{formatDateOnly(contract?.visit_date)}</Detail>
+              <Detail label="Mandate received date">
+                {formatDateOnly(contract?.mandate_received_date)}
+              </Detail>
+              <Detail label="Previous commercial terms" full>
+                {contract?.terms}
+              </Detail>
+              <Detail label="Previous remarks" full>
+                {contract?.notes}
+              </Detail>
+            </dl>
+            {canEdit && (
+              <Button className="mt-3" variant="outline" onClick={() => setTracking(true)}>
+                Edit client tracking
+              </Button>
+            )}
+          </details>
+          <details className="mt-4 rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
               Proposal and onboarding tracking
             </summary>
             <ClientPerformanceActions
@@ -436,39 +463,16 @@ export function ClientDetails({
           </details>
         </TabsContent>
         <TabsContent value="contract">
-          {contract ? (
-            <>
-              <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-                <Detail label="BD owner">{contract.owner_name}</Detail>
-                <Detail label="Assigned recruiter">{contract.recruiter}</Detail>
-                <Detail label="Client activity status">{contract.activity_status}</Detail>
-                <Detail label="Mandate received">
-                  {formatDateOnly(contract.mandate_received_date)}
-                </Detail>
-                <Detail label="Approach date(s)">{contract.approach_date}</Detail>
-                <Detail label="Visit date">{formatDateOnly(contract.visit_date)}</Detail>
-                <Detail label="Fee / pricing" full>
-                  {terms.fee}
-                </Detail>
-                <Detail label="Payment period">
-                  {terms.payment ? `${terms.payment} days` : "See commercial terms"}
-                </Detail>
-                <Detail label="Replacement period">
-                  {terms.replacement ? `${terms.replacement} days` : "See commercial terms"}
-                </Detail>
-                <Detail label="Commercial terms" full>
-                  {contract.terms}
-                </Detail>
-                <Detail label="Remarks" full>
-                  {contract.notes}
-                </Detail>
-              </dl>
-            </>
-          ) : (
-            <p className="my-5 text-sm text-muted-foreground">
-              No contract details have been recorded for this client.
-            </p>
-          )}
+          <dl className="mt-5 grid gap-5 sm:grid-cols-2">
+            <Detail label="Assigned recruiter">{contract?.recruiter}</Detail>
+            {AGREEMENT_FIELDS.map((field) => (
+              <Detail key={field.name} label={field.label} full={field.type === "textarea"}>
+                {field.type === "date"
+                  ? formatDateOnly(agreement[field.name])
+                  : agreement[field.name]}
+              </Detail>
+            ))}
+          </dl>
           {canEdit ? (
             <Button className="mt-5" onClick={() => setEditing(true)}>
               {contract ? "Edit Contract Details" : "Add Contract Details"}
@@ -503,6 +507,11 @@ export function ClientDetails({
                         <p className="text-muted-foreground">
                           {new Date(entry.changed_at).toLocaleString("en-IN")}
                         </p>
+                        {before &&
+                          JSON.stringify(before["agreement_details"]) !==
+                            JSON.stringify(after["agreement_details"]) && (
+                            <p className="mt-1">Agreement details updated</p>
+                          )}
                         {before ? (
                           <ul className="mt-1 space-y-1">
                             {changes.map((key) => (
@@ -532,9 +541,18 @@ export function ClientDetails({
           onClose={() => setAddingUpdate(false)}
         />
       )}
-      {editing ? (
+      {tracking && (
         <ContractEditor
           account={account}
+          contract={contract}
+          owner={owner}
+          onClose={() => setTracking(false)}
+        />
+      )}
+      {editing ? (
+        <AgreementEditor
+          accountId={account.id}
+          name={account.name}
           contract={contract}
           owner={owner}
           onClose={() => setEditing(false)}
