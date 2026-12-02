@@ -1,3 +1,4 @@
+import { useLinkedActivity } from "./use-linked-activity";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CalendarClock, CheckCircle2, CircleDot, Plus } from "lucide-react";
@@ -106,6 +107,7 @@ export function ActivityModule({
   const [activeRep, setActiveRep] = useState<string>("");
   const [editing, setEditing] = useState<Activity | null>(null);
   const [viewing, setViewing] = useState<Activity | null>(null);
+  useLinkedActivity(type, setViewing);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const relatedRecords = useQuery({
