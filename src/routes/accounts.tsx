@@ -1,6 +1,3 @@
-import { ClientContacts } from "@/components/crm/client-contacts";
-import { ClientUpdateDialog } from "@/components/crm/client-update-dialog";
-import { matchesCrmOwner } from "@/lib/crm-owner";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -58,8 +55,7 @@ function AccountsPage() {
       ),
     [member],
   );
-  const [section, setSection] = useState<"overview" | "contract">("overview");
-  const [updating, setUpdating] = useState<Account | null>(null);
+  const [section, setSection] = useState<"overview" | "contract" | "contacts">("contacts");
   const runCeipalSync = useServerFn(syncCeipalClients);
   const accounts = useQuery(accountsQuery());
   const contacts = useQuery(contactsQuery());
@@ -243,6 +239,14 @@ function AccountsPage() {
             </button>
           ))}
         </div>
+        {contacts.isError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            Contacts could not load.{" "}
+            <button className="underline" onClick={() => void contacts.refetch()}>
+              Retry contacts
+            </button>
+          </p>
+        )}
         {failed ? (
           <div role="alert" className="rounded-lg border border-border bg-surface p-5">
             <p>Client details could not load. Please retry.</p>
@@ -280,7 +284,7 @@ function AccountsPage() {
                         className="min-w-0 flex-1 p-4 text-left"
                         aria-pressed={viewing?.id === a.id}
                         onClick={() => {
-                          setSection("overview");
+                          setSection("contacts");
                           setViewingId(a.id);
                         }}
                         onDoubleClick={() => editAccount(a)}
@@ -288,6 +292,13 @@ function AccountsPage() {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <span className="break-words text-sm font-semibold">{a.name}</span>
                           <ClientActivityStatus status={c?.activity_status} />
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {c?.source_sector ?? a.industry ?? "Industry not set"}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                          <span>BD owner: {c?.owner_name ?? a.owner_name ?? "Not assigned"}</span>
+                          {c?.recruiter && <span>Recruiter: {c.recruiter}</span>}
                         </div>
                       </button>
                       <div className="pr-2 pt-3">
@@ -297,58 +308,6 @@ function AccountsPage() {
                           label="Client"
                           onEdit={() => editAccount(a)}
                         />
-                      </div>
-                    </div>
-                    <div className="px-4 pb-4">
-                      <ClientContacts
-                        account={a}
-                        contacts={contacts.data ?? []}
-                        contract={c}
-                        canEdit={Boolean(
-                          member &&
-                          (isAdmin ||
-                            matchesCrmOwner(member.display_name, c?.owner_name ?? a.owner_name)),
-                        )}
-                      />
-                      {contacts.isError && (
-                        <p role="alert" className="mt-2 text-sm text-destructive">
-                          Contacts could not load.{" "}
-                          <button className="underline" onClick={() => void contacts.refetch()}>
-                            Retry
-                          </button>
-                        </p>
-                      )}
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {member &&
-                          (isAdmin ||
-                            matchesCrmOwner(
-                              member.display_name,
-                              c?.owner_name ?? a.owner_name,
-                            )) && (
-                            <Button size="sm" onClick={() => setUpdating(a)}>
-                              Add update
-                            </Button>
-                          )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSection("contract");
-                            setViewingId(a.id);
-                          }}
-                        >
-                          Contract details
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setSection("overview");
-                            setViewingId(a.id);
-                          }}
-                        >
-                          More details
-                        </Button>
                       </div>
                     </div>
                   </article>
@@ -453,14 +412,6 @@ function AccountsPage() {
           "client-contract-history",
         ]}
       />
-      {updating && (
-        <ClientUpdateDialog
-          accountId={updating.id}
-          name={updating.name}
-          owner={contractMap.get(updating.id)?.owner_name ?? updating.owner_name ?? ""}
-          onClose={() => setUpdating(null)}
-        />
-      )}
       <AccountImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
