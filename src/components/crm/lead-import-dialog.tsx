@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import {
   LEAD_PRIORITIES,
-  LEAD_SOURCES,
   LEAD_STATUSES,
   formatDateOnly,
   normalizeLeadSource,
@@ -158,19 +157,13 @@ function workbookRows(buffer: ArrayBuffer) {
     const cells = row.map((value) => cleanHeader(clean(value))).filter(Boolean);
     return (
       cells.some((cell) => knownHeaders.has(cell)) &&
-      cells.some((cell) =>
-        [
-          "company name",
-          "current employer",
-          "name of the current company",
-          "name of current company",
-          "current company",
-        ].includes(cell),
-      )
+      cells.some((cell) => aliases.company_name.includes(cell))
     );
   });
   if (relativeHeaderIndex < 0) {
-    throw new Error("Could not find the Current Company header row.");
+    throw new Error(
+      "Could not find a company column. Use Company, Company Name, Organisation or Current Company.",
+    );
   }
   const headers = (matrix[relativeHeaderIndex] ?? []).map(clean).filter(Boolean);
   const usedRange = XLSX.utils.decode_range(sheet["!ref"] ?? "A1:A1");
@@ -307,7 +300,7 @@ function dateValue(value: string) {
     : { value: null, error: "Date of Birth must be a valid DD/MM/YYYY date" };
 }
 
-function parseWorkbook(buffer: ArrayBuffer, ownerNames: string[]): ImportRow[] {
+export function parseLeadWorkbook(buffer: ArrayBuffer, ownerNames: string[]): ImportRow[] {
   const { source, headerIndex } = workbookRows(buffer);
 
   return source.map((row, index) => {
@@ -326,12 +319,11 @@ function parseWorkbook(buffer: ArrayBuffer, ownerNames: string[]): ImportRow[] {
     const landline = nullable(valueFor(row, "landline")) ?? detectedPhones.landline;
     const owner = resolvedOwner(valueFor(row, "owner_name"), ownerNames);
     const status = statusRaw ? enumValue(statusRaw, LEAD_STATUSES) : "New";
-    const sourceValue = normalizeLeadSource(sourceRaw);
+    const sourceValue = normalizeLeadSource(sourceRaw) ?? nullable(sourceRaw);
     const errors = [
       !companyName ? "Company name is required" : "",
       priorityRaw && !priority ? `Unknown priority: ${priorityRaw}` : "",
       statusRaw && !status ? `Unknown status: ${statusRaw}` : "",
-      sourceRaw && !sourceValue ? `Unknown source: ${sourceRaw}` : "",
       valueRaw && estimatedValue === null ? "Estimated value must be a number" : "",
       estimatedValue !== null && estimatedValue < 0 ? "Estimated value cannot be negative" : "",
       dob.error,
@@ -438,7 +430,7 @@ export function LeadImportDialog({
         .map((member) => member.display_name);
       const workbook = workbookRows(buffer);
       setHeaders(workbook.headers);
-      const parsed = markDuplicates(parseWorkbook(buffer, ownerNames), leads);
+      const parsed = markDuplicates(parseLeadWorkbook(buffer, ownerNames), leads);
       if (!parsed.length) throw new Error("The first worksheet has no data rows.");
       setRows(parsed);
       setFileName(file.name);
@@ -451,10 +443,10 @@ export function LeadImportDialog({
   const downloadTemplate = () => {
     const sheet = XLSX.utils.aoa_to_sheet([
       [
-        "Name",
-        "Current Company",
+        "Contact Name",
+        "Company Name",
         "Industry",
-        "Current Location",
+        "City",
         "Designation",
         "Phone 1",
         "Phone 2",
@@ -478,7 +470,7 @@ export function LeadImportDialog({
         "rahul@vertexglobal.in",
         "080 4000 0000",
         "15/08/1991",
-        "Naukri Resdex",
+        "Referral",
         "Warm",
         "1200000",
         "Nuzhat K",
@@ -562,8 +554,8 @@ export function LeadImportDialog({
         <DialogHeader className="shrink-0 border-b border-border px-4 py-4 pr-12 sm:px-6">
           <DialogTitle>Import Corporate Leads</DialogTitle>
           <DialogDescription>
-            Upload Excel or CSV. Existing leads are detected by email, phone number, or name and
-            company, and are skipped automatically.
+            Upload Excel or CSV leads from any source. Existing leads are detected by email, phone
+            number, or name and company, and are skipped automatically.
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
@@ -576,7 +568,7 @@ export function LeadImportDialog({
               onChange={(event) => void readFile(event.target.files?.[0])}
             />
             <Button type="button" onClick={() => inputRef.current?.click()}>
-              <Upload className="size-4" /> Choose Excel file
+              <Upload className="size-4" /> Choose file
             </Button>
             <Button type="button" variant="outline" onClick={downloadTemplate}>
               <Download className="size-4" /> Download template
@@ -588,8 +580,8 @@ export function LeadImportDialog({
               <FileSpreadsheet className="mx-auto size-9 text-muted-foreground" />
               <p className="mt-2 text-sm font-medium">Upload .xlsx, .xls, or .csv</p>
               <p className="text-xs text-muted-foreground">
-                Current Company is required. Priority is optional: Hot, Warm or Cold. Blank
-                priorities stay unset.
+                Company name is required. Lead source is optional and accepts any source name.
+                Priority is optional: Hot, Warm or Cold. Blank priorities stay unset.
               </p>
             </div>
           ) : (
@@ -655,9 +647,9 @@ export function LeadImportDialog({
                       {[
                         "Row",
                         "Name",
-                        "Current company",
+                        "Company",
                         "Industry",
-                        "Current location",
+                        "City",
                         "Designation",
                         "Phone 1",
                         "Phone 2",
