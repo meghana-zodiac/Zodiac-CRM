@@ -13,21 +13,9 @@ export const AGREEMENT_FIELDS = [
   { name: "recruitment_fee", label: "Recruitment fee (%)", type: "text", group: "Recruitment fee" },
   { name: "payment_days", label: "Payment period (days)", type: "number", group: "Payment terms" },
   {
-    name: "payment_starts_from",
-    label: "Payment timeline starts from",
-    type: "text",
-    group: "Payment terms",
-  },
-  {
     name: "replacement_days",
     label: "Replacement guarantee (days)",
     type: "number",
-    group: "Replacement terms",
-  },
-  {
-    name: "replacement_conditions",
-    label: "Replacement conditions",
-    type: "textarea",
     group: "Replacement terms",
   },
 ] as const;

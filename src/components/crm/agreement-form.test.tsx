@@ -7,18 +7,19 @@ describe("agreement form", () => {
     const html = renderToStaticMarkup(
       <AgreementForm value={agreementDraft(undefined)} onChange={() => {}} />,
     );
+    expect(html.match(/<label/g)).toHaveLength(6);
     for (const label of [
       "Agreement date",
       "Effective date",
       "Signing status",
       "Recruitment fee (%)",
       "Payment period (days)",
-      "Payment timeline starts from",
       "Replacement guarantee (days)",
-      "Replacement conditions",
     ])
       expect(html).toContain(label);
     for (const label of [
+      "Payment timeline starts from",
+      "Replacement conditions",
       "CTC range",
       "Fee calculation basis",
       "GST applicability",
