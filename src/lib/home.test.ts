@@ -20,6 +20,7 @@ describe("Home action list", () => {
       row("complete", { status: "Completed" }),
       row("other", { owner_name: "Nuzhat K" }),
     ];
+    rows.push(row("past-call", { activity_type: "Call" }));
     const work = homeWork(rows, "Edward D", "2026-12-02");
     expect(work.tasksToday.map((r) => r.id)).toEqual(["start"]);
     expect(work.overdueTasks.map((r) => r.id)).toEqual(["before"]);

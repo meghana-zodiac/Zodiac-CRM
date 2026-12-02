@@ -63,7 +63,7 @@ export const homeActivitiesQuery = (owner: string) =>
   });
 export function isHomeAction(a: Activity) {
   if (a.status === "Completed") return false;
-  if (a.activity_type !== "Meeting") return true;
+  if (a.activity_type !== "Meeting") return a.activity_type === "Task";
   const details =
     a.service_details && typeof a.service_details === "object" && !Array.isArray(a.service_details)
       ? a.service_details
