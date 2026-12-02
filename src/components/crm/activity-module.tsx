@@ -1,3 +1,4 @@
+import { TaskDetailsSheet } from "./task-details-sheet";
 import { useLinkedActivity } from "./use-linked-activity";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -603,18 +604,31 @@ export function ActivityModule({
         }
         fixedValues={{ updated_at: new Date().toISOString() }}
       />
-      <RecordDetailsSheet
-        record={viewing}
-        fields={activityFields(type, relatedRecords.data ?? [])}
-        label={type}
-        title={(activity) => activity.title}
-        onClose={() => setViewing(null)}
-        onEdit={(activity) => {
-          setViewing(null);
-          setEditing(activity);
-          setDialogOpen(true);
-        }}
-      />
+      {type === "Task" ? (
+        <TaskDetailsSheet
+          record={viewing}
+          relatedRecords={relatedRecords.data ?? []}
+          onClose={() => setViewing(null)}
+          onEdit={(activity) => {
+            setViewing(null);
+            setEditing(activity);
+            setDialogOpen(true);
+          }}
+        />
+      ) : (
+        <RecordDetailsSheet
+          record={viewing}
+          fields={activityFields(type, relatedRecords.data ?? [])}
+          label={type}
+          title={(activity) => activity.title}
+          onClose={() => setViewing(null)}
+          onEdit={(activity) => {
+            setViewing(null);
+            setEditing(activity);
+            setDialogOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }
