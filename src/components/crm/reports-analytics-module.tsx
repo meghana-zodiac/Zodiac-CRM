@@ -876,10 +876,10 @@ export function ReportsAnalyticsModule({ view }: { view: View }) {
                 </div>
                 <div className="border-t border-border px-4 py-3">
                   <Link
-                    to="/deals"
+                    to="/leads"
                     className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                   >
-                    Open proposal pipeline <ArrowRight className="size-3" />
+                    Open corporate leads <ArrowRight className="size-3" />
                   </Link>
                 </div>
               </Section>

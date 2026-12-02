@@ -465,7 +465,6 @@ export const activityFields = (
       "Corporate Lead",
       "Client",
       "Client Contact",
-      "Proposal",
       "Training Request",
       "Training Batch",
     ]),

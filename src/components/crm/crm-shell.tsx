@@ -5,7 +5,6 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
-  Building2,
   CalendarDays,
   ChevronDown,
   ChevronsLeft,
@@ -14,9 +13,6 @@ import {
   Search,
   Layers,
   LogOut,
-  Home,
-  FileSignature,
-  Sparkles,
   ShieldCheck,
 } from "lucide-react";
 
@@ -39,11 +35,11 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { navGroups } from "./nav-data";
+import { mobileNavItems, navGroups } from "./nav-data";
 import { RecordDialog } from "./record-dialog";
 import { ScheduleDrawer } from "./schedule-drawer";
 import { NotificationsDrawer, useNotifications } from "./notifications-drawer";
-import { contactFields, dealFields, leadFields } from "./field-defs";
+import { contactFields, leadFields } from "./field-defs";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessManagement } from "./access-management";
 import { GlobalOwnerTabs } from "./owner-filter";
@@ -53,9 +49,9 @@ import { CallUpdateDialog } from "./call-update-dialog";
 import { UpdateBanner } from "./update-banner";
 import type { ReviewCall } from "@/lib/call-updates";
 
-import { accountsQuery, contactsQuery, currency, dealsQuery, fullName } from "@/lib/crm";
+import { accountsQuery, contactsQuery, fullName } from "@/lib/crm";
 
-type QuickCreate = "lead" | "contact" | "deal" | null;
+type QuickCreate = "lead" | "contact" | null;
 
 function userInitials(name: string | undefined, email: string | undefined) {
   const source =
@@ -71,13 +67,6 @@ function userInitials(name: string | undefined, email: string | undefined) {
   }
   return source.slice(0, 2).toUpperCase();
 }
-
-const mobileNavItems = [
-  { label: "Home", to: "/", icon: Home },
-  { label: "Leads", to: "/leads", icon: Sparkles },
-  { label: "Clients", to: "/accounts", icon: Building2 },
-  { label: "Deals", to: "/deals", icon: FileSignature },
-] as const;
 
 function NavList({
   collapsed,
@@ -201,7 +190,6 @@ function GlobalSearch({
 }) {
   const contacts = useQuery({ ...contactsQuery(), enabled: open });
   const accounts = useQuery({ ...accountsQuery(), enabled: open });
-  const deals = useQuery({ ...dealsQuery(), enabled: open });
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
@@ -232,18 +220,6 @@ function GlobalSearch({
             </CommandItem>
           ))}
         </CommandGroup>
-        <CommandGroup heading="Deals">
-          {(deals.data ?? []).slice(0, 6).map((deal) => (
-            <CommandItem key={deal.id} value={deal.deal_name} asChild>
-              <Link to="/deals" onClick={() => onOpenChange(false)}>
-                {deal.deal_name}
-                <span className="ml-auto text-xs text-muted-foreground">
-                  {currency(deal.amount)}
-                </span>
-              </Link>
-            </CommandItem>
-          ))}
-        </CommandGroup>
       </CommandList>
     </CommandDialog>
   );
@@ -268,9 +244,8 @@ export function CrmShell({
   const [reviewCall, setReviewCall] = useState<ReviewCall | null>(null);
   const accounts = useQuery({
     ...accountsQuery(),
-    enabled: quickCreate === "contact" || quickCreate === "deal",
+    enabled: quickCreate === "contact",
   });
-  const contacts = useQuery({ ...contactsQuery(), enabled: quickCreate === "deal" });
   const notifications = useNotifications(true);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
@@ -500,9 +475,6 @@ export function CrmShell({
                 <DropdownMenuItem onClick={() => setQuickCreate("contact")}>
                   Contact
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setQuickCreate("deal")}>
-                  BD Proposal
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -582,7 +554,7 @@ export function CrmShell({
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
       >
         {mobileNavItems.map((item) => {
           const active = pathname === item.to;
@@ -653,13 +625,6 @@ export function CrmShell({
         table="contacts"
         title="Create Contact"
         fields={contactFields(accounts.data ?? [])}
-      />
-      <RecordDialog
-        open={quickCreate === "deal"}
-        onOpenChange={(open) => !open && setQuickCreate(null)}
-        table="deals"
-        title="New BD Proposal"
-        fields={dealFields(accounts.data ?? [], contacts.data ?? [])}
       />
     </div>
   );
