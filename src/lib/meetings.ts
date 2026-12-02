@@ -49,7 +49,7 @@ export function prepareMeetingPayload(
     existing &&
     !existing.calendar_event_id &&
     next["due_date"] &&
-    next["due_date"] !== existing.due_date
+    new Date(String(next["due_date"])).getTime() !== new Date(existing.due_date ?? "").getTime()
   ) {
     next["status"] = "Pending";
     next["meeting_outcome"] = "Scheduled";

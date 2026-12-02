@@ -43,6 +43,12 @@ describe("simplified meetings", () => {
       meeting_held_on: null,
     });
   });
+  it("preserves Held credit for the same timestamp in a different ISO representation", () => {
+    const existing = { ...meeting, due_date: "2026-01-01T10:00:00+00:00" };
+    expect(
+      prepareMeetingPayload({ due_date: "2026-01-01T10:00:00.000Z" }, [], existing),
+    ).not.toHaveProperty("meeting_outcome");
+  });
   it("blocks unknown links and future or cancelled calendar confirmations", () => {
     expect(() => prepareMeetingPayload({ related_to_id: "bad" }, [], meeting)).toThrow();
     expect(

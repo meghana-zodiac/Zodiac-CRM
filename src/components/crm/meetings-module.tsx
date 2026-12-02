@@ -342,11 +342,7 @@ export function MeetingsModule() {
             ? "Change the time or attendees in Google Calendar, then sync here."
             : "Choose the company or contact and meeting time. Other fields are under More details."
         }
-        fields={meetingFields(
-          records.data ?? [],
-          identity.isAdmin,
-          Boolean(editing?.calendar_event_id),
-        )}
+        fields={meetingFields(linkedRecords, identity.isAdmin, Boolean(editing?.calendar_event_id))}
         record={
           editing ?? {
             activity_type: "Meeting",
