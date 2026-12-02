@@ -543,7 +543,12 @@ export function CrmShell({
         {pathname !== "/usage" && pathname !== "/calls" ? (
           <GlobalOwnerTabs
             isAdmin={isAdmin}
-            bdOnly={["/daily-performance", "/team-performance"].includes(pathname)}
+            bdOnly={[
+              "/daily-performance",
+              "/team-performance",
+              "/modules/reports",
+              "/modules/analytics",
+            ].includes(pathname)}
           />
         ) : null}
 
