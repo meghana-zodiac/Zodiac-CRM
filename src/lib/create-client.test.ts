@@ -10,6 +10,38 @@ import {
 } from "./create-client";
 
 describe("combined client creation", () => {
+  it("creates structured agreements without inventing an activity status", async () => {
+    await createClientGroup(
+      "agreement-client",
+      {
+        name: "Agreement client",
+        owner_name: "Edward D",
+        contract: {
+          recruiter: "Prerna",
+          agreement_details: {
+            agreement_date: "2026-11-25",
+            recruitment_fee: "8.33%",
+            payment_days: 30,
+            replacement_days: 60,
+          },
+        },
+      },
+      [],
+    );
+    expect(mock.rpc).toHaveBeenLastCalledWith(
+      "create_client_group_with_agreement",
+      expect.objectContaining({
+        p_contract: expect.objectContaining({
+          activity_status: null,
+          recruiter: "Prerna",
+          agreement_details: expect.objectContaining({
+            agreement_date: "2026-11-25",
+            payment_days: "30",
+          }),
+        }),
+      }),
+    );
+  });
   it("sends named HR rows and every email in the grouped save", async () => {
     await createClientGroup(
       "company-id",

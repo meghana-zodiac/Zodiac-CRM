@@ -58,7 +58,9 @@ export async function saveClientContract(
   contract: ClientContract | undefined,
   accountId: string,
   owner: string,
-  input: ContractInput,
+  input: Partial<ContractInput> & {
+    agreement_details?: import("@/integrations/supabase/types").Json;
+  },
 ) {
   if (!owner.trim()) throw new Error("Assign a BD owner before adding contract details.");
   const request = contract

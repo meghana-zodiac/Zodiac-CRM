@@ -40,7 +40,8 @@ export type Database = {
           id: string;
           account_id: string;
           owner_name: string;
-          activity_status: string;
+          agreement_details: Json;
+          activity_status: string | null;
           recruiter: string | null;
           approach_date: string | null;
           visit_date: string | null;
@@ -64,7 +65,8 @@ export type Database = {
           id?: string;
           account_id: string;
           owner_name: string;
-          activity_status: string;
+          agreement_details?: Json;
+          activity_status?: string | null;
           recruiter?: string | null;
           approach_date?: string | null;
           visit_date?: string | null;
@@ -88,7 +90,8 @@ export type Database = {
           id?: string;
           account_id?: string;
           owner_name?: string;
-          activity_status?: string;
+          agreement_details?: Json;
+          activity_status?: string | null;
           recruiter?: string | null;
           approach_date?: string | null;
           visit_date?: string | null;
@@ -1372,6 +1375,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      create_client_group_with_agreement: {
+        Args: { p_client: Json; p_contract?: Json | null; p_contacts?: Json };
+        Returns: string;
+      };
       performance_access: { Args: Record<PropertyKey, never>; Returns: boolean };
       record_proposal_share: { Args: { p_account: string; p_date: string }; Returns: undefined };
       convert_lead_to_client: { Args: { p_lead: string; p_onboarded: string }; Returns: string };

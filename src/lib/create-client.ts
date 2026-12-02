@@ -1,3 +1,4 @@
+import { agreementDraft, validateAgreement } from "./agreement-details";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTRACT_FIELD_LABELS } from "./contract-smart-paste";
 import type { Json } from "@/integrations/supabase/types";
@@ -7,13 +8,24 @@ export function prepareClientCreation(id: string, payload: Record<string, unknow
   const { contract, ...client } = payload;
   const input =
     contract && typeof contract === "object" ? (contract as Record<string, unknown>) : {};
-  const details = Object.fromEntries(
+  const structured = input["agreement_details"] && typeof input["agreement_details"] === "object";
+  const details: Record<string, unknown> = Object.fromEntries(
     Object.keys(CONTRACT_FIELD_LABELS).map((key) => [key, String(input[key] ?? "").trim() || null]),
   );
-  const hasContract = Object.values(details).some(Boolean);
+  if (structured)
+    details["agreement_details"] = validateAgreement(
+      agreementDraft(input["agreement_details"] as Json, String(input["terms"] ?? "")),
+    );
+  const hasContract = Object.entries(details).some(([key, value]) =>
+    key === "agreement_details" ? Object.values(value as object).some(Boolean) : Boolean(value),
+  );
   if (hasContract && !String(client["owner_name"] ?? "").trim())
     throw new Error("Choose a BD owner to save contract details.");
-  if (hasContract && !["Active", "Non-active"].includes(String(details["activity_status"])))
+  if (
+    hasContract &&
+    !structured &&
+    !["Active", "Non-active"].includes(String(details["activity_status"]))
+  )
     throw new Error("Choose Active or Non-active for the contract.");
   return {
     p_client: { ...client, id } as Json,
@@ -22,10 +34,14 @@ export function prepareClientCreation(id: string, payload: Record<string, unknow
 }
 
 export async function createClientWithContract(id: string, payload: Record<string, unknown>) {
-  const { error } = await supabase.rpc(
-    "create_client_with_contract",
-    prepareClientCreation(id, payload),
-  );
+  const input = prepareClientCreation(id, payload);
+  const structured =
+    input.p_contract &&
+    typeof input.p_contract === "object" &&
+    "agreement_details" in input.p_contract;
+  const { error } = structured
+    ? await supabase.rpc("create_client_group_with_agreement", { ...input, p_contacts: [] })
+    : await supabase.rpc("create_client_with_contract", input);
   if (error) throw new Error(error.message);
 }
 
@@ -60,7 +76,13 @@ export async function createClientGroup(
       };
     });
   const { error } = await supabase.rpc(
-    payload["onboarded_on"] ? "create_client_group_with_onboarding" : "create_client_group",
+    input.p_contract &&
+      typeof input.p_contract === "object" &&
+      "agreement_details" in input.p_contract
+      ? "create_client_group_with_agreement"
+      : payload["onboarded_on"]
+        ? "create_client_group_with_onboarding"
+        : "create_client_group",
     {
       p_client: client as Json,
       p_contract: input.p_contract,
