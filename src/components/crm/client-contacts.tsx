@@ -8,27 +8,43 @@ import { RecordDialog } from "./record-dialog";
 import { contactFields } from "./field-defs";
 
 function Phone({ value, board = false }: { value: string; board?: boolean }) {
-  const digits = value.replace(/\D/g, "");
-  const wa = digits.length === 10 ? `91${digits}` : digits;
+  const numbers = [...new Set(value.match(/\+?\d[\d ().-]*\d/g) ?? [])].filter((number) => {
+    const count = number.replace(/\D/g, "").length;
+    return count >= 7 && count <= 15;
+  });
+  if (!numbers.length) return <span>{value}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <a className="break-all text-primary underline underline-offset-2" href={`tel:${value}`}>
-        {value}
-      </a>
-      {!board && (
-        <a
-          className="rounded-md border border-border px-2 py-1 text-xs text-primary"
-          href={`https://wa.me/${wa}`}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`WhatsApp ${value}`}
-        >
-          WhatsApp
-        </a>
-      )}
+      {numbers.length > 1 && <span className="w-full text-xs text-muted-foreground">{value}</span>}
+      {numbers.map((number) => {
+        const digits = number.replace(/\D/g, "");
+        const wa = digits.length === 10 ? `91${digits}` : digits;
+        return (
+          <span key={number} className="inline-flex flex-wrap items-center gap-2">
+            <a
+              className="break-all text-primary underline underline-offset-2"
+              href={`tel:${number.trim()}`}
+            >
+              {numbers.length === 1 ? value : number.trim()}
+            </a>
+            {!board && (
+              <a
+                className="rounded-md border border-border px-2 py-1 text-xs text-primary"
+                href={`https://wa.me/${wa}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp ${number.trim()}`}
+              >
+                WhatsApp
+              </a>
+            )}
+          </span>
+        );
+      })}
     </span>
   );
 }
+
 export function ClientContacts({
   account,
   contacts,
