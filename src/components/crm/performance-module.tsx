@@ -839,23 +839,6 @@ export function TeamPerformanceModule() {
     <div className="space-y-5 p-3 sm:p-6">
       <Heading team />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <label className="space-y-1 text-sm">
-          <span className="block text-muted-foreground">Executive</span>
-          <select
-            aria-label="Executive"
-            className={control}
-            value={owner}
-            onChange={(e) => {
-              people.setOwner(e.target.value);
-              setShown(40);
-            }}
-          >
-            {people.isAdmin && <option value="all">All members</option>}
-            {people.names.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
         <div className="flex flex-wrap gap-2">
           <Input
             aria-label="Performance month"
@@ -913,34 +896,6 @@ export function TeamPerformanceModule() {
       </p>
       <section className={panel}>
         <h2 className="border-b border-border p-4 font-medium">
-          Recorded activity · selected period
-        </h2>
-        {daily.error ? (
-          <p className="p-4 text-sm text-destructive">Activity totals could not load.</p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-            {[
-              ["New leads", "actual_leads"],
-              ["Calls started", "calls_made"],
-              ["Calls connected", "calls_connected"],
-              ["Proposals shared", "proposals_shared"],
-            ].map(([label, field]) => (
-              <div key={field}>
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-xl font-semibold">
-                  {daily.isPending ? "…" : number(sumResolved(dailyRows, field!))}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          CRM counts fill unrecorded achievements. Saved daily figures take priority. Calendar
-          meetings count only after Held confirmation.
-        </p>
-      </section>
-      <section className={panel}>
-        <h2 className="border-b border-border p-4 font-medium">
           {ytd ? "Financial-year-to-date" : "Monthly"} team overview
         </h2>
         <div className="overflow-x-auto">
@@ -988,7 +943,36 @@ export function TeamPerformanceModule() {
         </div>
       </section>
       <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+        <h2 className="border-b border-border p-4 font-medium">
+          Recorded activity · selected period
+        </h2>
+        {daily.error ? (
+          <p className="p-4 text-sm text-destructive">Activity totals could not load.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+            {[
+              ["New leads", "actual_leads"],
+              ["Calls started", "calls_made"],
+              ["Calls connected", "calls_connected"],
+              ["Proposals shared", "proposals_shared"],
+            ].map(([label, field]) => (
+              <div key={field}>
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-1 text-xl font-semibold">
+                  {daily.isPending ? "…" : number(sumResolved(dailyRows, field!))}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+          CRM counts fill unrecorded achievements. Saved daily figures take priority. Calendar
+          meetings count only after Held confirmation.
+        </p>
+      </section>
+      <details className={panel}>
+        <summary className="cursor-pointer p-4 font-medium">View companies</summary>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-b border-border p-4">
           <div>
             <h2 className="font-medium">Current pipeline &amp; clients</h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -1056,7 +1040,7 @@ export function TeamPerformanceModule() {
             </Button>
           )}
         </div>
-      </section>
+      </details>
       {people.isAdmin && (
         <details className={panel}>
           <summary className="cursor-pointer p-4 text-sm font-medium">

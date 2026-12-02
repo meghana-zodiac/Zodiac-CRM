@@ -152,7 +152,7 @@ describe("performance screens", () => {
     state.admin = true;
     const html = renderToStaticMarkup(<TeamPerformanceModule />);
     expect(html).toContain("Secret other company");
-    expect(html).toContain("All members");
+    expect(html).not.toContain('aria-label="Executive"');
     expect(html).not.toContain("Total CAG");
     expect(html).not.toContain("Meghana M");
     expect(html).not.toContain("Preetam Sanil");
