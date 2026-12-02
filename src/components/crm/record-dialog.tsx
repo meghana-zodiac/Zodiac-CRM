@@ -169,6 +169,7 @@ export function RecordDialog({
   record,
   invalidateKeys,
   fixedValues,
+  preparePayload,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -180,6 +181,7 @@ export function RecordDialog({
   invalidateKeys?: string[];
   /** Values saved with the record but intentionally not shown as editable fields. */
   fixedValues?: Record<string, unknown>;
+  preparePayload?: (payload: Record<string, unknown>) => Record<string, unknown>;
 }) {
   const queryClient = useQueryClient();
   const teamMembers = useQuery({ ...bdTeamMembersQuery(), enabled: open });
@@ -481,7 +483,7 @@ export function RecordDialog({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const payload: Record<string, unknown> = {};
+      let payload: Record<string, unknown> = {};
       for (const field of visibleFields) {
         const raw = values[field.name]?.trim() ?? "";
         // Collapsed or unedited client/contact/lead values must never be rewritten.
@@ -519,6 +521,7 @@ export function RecordDialog({
       for (const [path, value] of Object.entries(fixedValues ?? {})) {
         writePath(payload, path, value);
       }
+      if (preparePayload) payload = preparePayload(payload);
       if (record?.["id"]) {
         if (Object.keys(payload).length) await updateRecord(table, String(record["id"]), payload);
       } else if (includesContract) {
