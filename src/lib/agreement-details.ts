@@ -10,9 +10,7 @@ export const AGREEMENT_FIELDS = [
     options: ["Pending", "Signed"],
     group: "Agreement",
   },
-  { name: "ctc_range", label: "CTC range", type: "text", group: "Recruitment fee" },
   { name: "recruitment_fee", label: "Recruitment fee (%)", type: "text", group: "Recruitment fee" },
-  { name: "fee_basis", label: "Fee calculation basis", type: "text", group: "Recruitment fee" },
   { name: "payment_days", label: "Payment period (days)", type: "number", group: "Payment terms" },
   {
     name: "payment_starts_from",
@@ -21,22 +19,9 @@ export const AGREEMENT_FIELDS = [
     group: "Payment terms",
   },
   {
-    name: "gst",
-    label: "GST applicability",
-    type: "select",
-    options: ["Applicable", "Not applicable"],
-    group: "Payment terms",
-  },
-  {
     name: "replacement_days",
     label: "Replacement guarantee (days)",
     type: "number",
-    group: "Replacement terms",
-  },
-  {
-    name: "replacement_starts_from",
-    label: "Replacement period starts from",
-    type: "text",
     group: "Replacement terms",
   },
   {
@@ -99,7 +84,6 @@ export function parseAgreementPaste(text: string, current: AgreementDraft) {
     paymentperiod: "payment_days",
     replacementperiod: "replacement_days",
     guaranteeperiod: "replacement_days",
-    gstapplicable: "gst",
   };
   for (const line of text
     .split(/\n/)
@@ -139,4 +123,10 @@ export function parseAgreementPaste(text: string, current: AgreementDraft) {
     else draft[field.name] = value;
   }
   return { draft, review, recruiter };
+}
+
+/** Update visible inputs while retaining any earlier data that is now hidden. */
+export function mergeAgreementDetails(value: Json | undefined, draft: AgreementDraft) {
+  const previous = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  return { ...previous, ...validateAgreement(draft) };
 }
