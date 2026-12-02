@@ -46,6 +46,22 @@ describe("company contact cards", () => {
     expect(html).toContain('data-call-record-id="one"');
     expect(html).toContain("Add contact");
   });
+  it("dials only numbers from labelled and multiple historical phone values", () => {
+    const row = {
+      ...contact("j", "Jesmin"),
+      phone: "Sanjay=9897100900",
+      landline: "Board: 020-66473200/ 080-49350000",
+    };
+    const html = renderToStaticMarkup(
+      <ClientContacts account={account} contacts={[row]} canEdit />,
+    );
+    expect(html).toContain('href="tel:9897100900"');
+    expect(html).toContain('href="tel:020-66473200"');
+    expect(html).toContain('href="tel:080-49350000"');
+    expect(html).not.toContain('href="tel:Board:');
+    expect(html).not.toContain('href="tel:Sanjay=');
+    expect(html).toContain("Board: 020-66473200/ 080-49350000");
+  });
   it("keeps legacy tracker contact text visible without assigning emails to guessed people", () => {
     const contract = {
       contact_names: "Old HR / New HR",
