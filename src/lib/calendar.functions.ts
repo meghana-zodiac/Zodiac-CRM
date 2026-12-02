@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mapCalendarMeetings, type CalendarEvent, type CalendarReference } from "./calendar-sync";
+import { calendarErrorMessage } from "./calendar-errors";
 const input = z.object({
   accessToken: z.string().min(20).max(4096),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -26,13 +27,8 @@ export const syncGoogleCalendar = createServerFn({ method: "POST" })
       if (!reply.ok) {
         if (deletedId && (reply.status === 404 || reply.status === 410))
           return { id: deletedId, status: "cancelled" };
-        if (reply.status === 401)
-          throw new Error("Calendar permission expired. Reconnect Google Calendar.");
-        if (reply.status === 403)
-          throw new Error(
-            "Calendar access was not granted, or Google Calendar API is not enabled for the CRM's Google project. Reconnect, or ask an admin to enable the API.",
-          );
-        throw new Error("Google Calendar could not be read. Try syncing again.");
+        const body: unknown = await reply.json().catch(() => null);
+        throw new Error(calendarErrorMessage(reply.status, body));
       }
       return reply.json();
     }

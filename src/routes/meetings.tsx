@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ActivityModule } from "@/components/crm/activity-module";
+import { MeetingsModule } from "@/components/crm/meetings-module";
 
 export const Route = createFileRoute("/meetings")({
   head: () => ({
@@ -7,18 +7,14 @@ export const Route = createFileRoute("/meetings")({
       { title: "Client Meetings — Zodiac HR Consultants" },
       {
         name: "description",
-        content:
-          "Scheduled corporate client meetings with related proposals, training requests and owners.",
+        content: "Schedule client meetings, record outcomes and set follow-ups.",
       },
       { property: "og:title", content: "Client Meetings — Zodiac HR Consultants" },
       {
         property: "og:description",
-        content:
-          "Scheduled corporate client meetings with related proposals, training requests and owners.",
+        content: "Schedule client meetings, record outcomes and set follow-ups.",
       },
     ],
   }),
-  component: () => (
-    <ActivityModule type="Meeting" title="Meetings" createLabel="Schedule Meeting" />
-  ),
+  component: MeetingsModule,
 });

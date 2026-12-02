@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { syncGoogleCalendar } from "@/lib/calendar.functions";
+import { calendarOAuthOptions, calendarSetupUrl } from "@/lib/calendar-errors";
 import { indiaDayBounds } from "@/lib/performance";
 import { useCrmIdentity } from "./use-crm-identity";
 import type { Activity } from "@/lib/crm";
@@ -85,13 +86,20 @@ function MeetingConfirmation({ meeting }: { meeting: Activity }) {
     </div>
   );
 }
-export function CalendarPerformance({ date }: { date: string }) {
+export function CalendarPerformance({
+  date,
+  showMeetings = true,
+}: {
+  date: string;
+  showMeetings?: boolean;
+}) {
   const identity = useCrmIdentity();
   const qc = useQueryClient();
   const run = useServerFn(syncGoogleCalendar);
   const key = `zodiac-calendar-enabled:${identity.member?.id ?? ""}`;
   const [enabled, setEnabled] = useState(false);
   const [failure, setFailure] = useState("");
+  const [lastSynced, setLastSynced] = useState<string | null>(null);
   const sync = useMutation({
     mutationFn: async () => {
       const { data } = await supabase.auth.getSession();
@@ -101,6 +109,7 @@ export function CalendarPerformance({ date }: { date: string }) {
     },
     onSuccess: (r) => {
       setFailure("");
+      setLastSynced(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
       for (const k of ["calendar-meetings", "activities", "performance-auto"])
         qc.invalidateQueries({ queryKey: [k] });
       if (r.needsReview)
@@ -121,7 +130,7 @@ export function CalendarPerformance({ date }: { date: string }) {
   }, [enabled, date]);
   const meetings = useQuery({
     queryKey: ["calendar-meetings", identity.member?.id, date],
-    enabled: Boolean(identity.member),
+    enabled: Boolean(identity.member) && showMeetings,
     queryFn: async () => {
       const { start, end } = indiaDayBounds(date);
       const { data, error } = await supabase
@@ -137,22 +146,17 @@ export function CalendarPerformance({ date }: { date: string }) {
   });
   async function connect() {
     try {
-      window.localStorage.setItem(key, "true");
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/daily-performance`,
-          skipBrowserRedirect: true,
-          scopes: "https://www.googleapis.com/auth/calendar.events.readonly",
-          queryParams: {
-            prompt: "consent",
-            login_hint: identity.member?.email ?? "",
-            include_granted_scopes: "true",
-          },
-        },
+        options: calendarOAuthOptions(
+          window.location.origin,
+          window.location.pathname,
+          identity.member?.email ?? "",
+        ),
       });
       if (error || !data.url)
         throw new Error(error?.message ?? "Google Calendar could not connect.");
+      window.localStorage.setItem(key, "true");
       window.location.assign(data.url);
     } catch (e) {
       setFailure((e as Error).message);
@@ -167,7 +171,7 @@ export function CalendarPerformance({ date }: { date: string }) {
             {identity.member?.display_name} · client meetings only
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={connect}>
             {enabled ? "Reconnect Calendar" : "Connect Calendar"}
           </Button>
@@ -196,18 +200,34 @@ export function CalendarPerformance({ date }: { date: string }) {
         page is open and Google access is valid. Google may require reconnection when access
         expires. Only Held meetings count; update rescheduled meetings in Calendar, then sync.
       </p>
+      {lastSynced && !failure && (
+        <p className="px-4 pb-3 text-xs text-muted-foreground" role="status">
+          Last synced at {lastSynced}
+        </p>
+      )}
       {failure && (
         <p role="status" className="px-4 pb-3 text-sm text-brand-accent">
           {failure}
         </p>
       )}
-      {meetings.error && (
+      {calendarSetupUrl(failure) && identity.isAdmin && (
+        <a
+          className="mx-4 mb-3 inline-block text-sm text-primary underline"
+          href={calendarSetupUrl(failure)!}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open Google Calendar API settings
+        </a>
+      )}
+      {showMeetings && meetings.error && (
         <p className="px-4 text-sm text-destructive">Meeting records could not load.</p>
       )}
-      {(meetings.data ?? []).map((m) => (
-        <MeetingConfirmation key={`${m.id}:${m.updated_at}`} meeting={m} />
-      ))}
-      {!meetings.isPending && !meetings.data?.length && (
+      {showMeetings &&
+        (meetings.data ?? []).map((m) => (
+          <MeetingConfirmation key={`${m.id}:${m.updated_at}`} meeting={m} />
+        ))}
+      {showMeetings && !meetings.isPending && !meetings.data?.length && (
         <p className="border-t border-border p-4 text-sm text-muted-foreground">
           No linked calendar meetings for this date.
         </p>

@@ -1391,6 +1391,21 @@ export type Database = {
         Returns: { owner_name: string; event_date: string; metrics: Json }[];
       };
       save_calendar_meetings: { Args: { p_events: Json }; Returns: number };
+      save_meeting_review: {
+        Args: {
+          p_id: string;
+          p_review_id: string;
+          p_expected_updated_at: string;
+          p_outcome: string;
+          p_mode: string | null;
+          p_notes: string;
+          p_rescheduled_at?: string | null;
+          p_followup_id?: string | null;
+          p_followup_at?: string | null;
+          p_followup_title?: string | null;
+        };
+        Returns: undefined;
+      };
       confirm_calendar_meeting: {
         Args: { p_id: string; p_outcome: string; p_mode?: string | null };
         Returns: undefined;
