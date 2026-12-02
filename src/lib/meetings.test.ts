@@ -12,6 +12,7 @@ const meeting = {
 describe("simplified meetings", () => {
   it("keeps one company selection and hides owner assignment for executives", () => {
     const fields = meetingFields([], false, false);
+    expect(fields.find((f) => f.name === "meeting_mode")?.dependsOn).toBeUndefined();
     expect(fields.filter((f) => !f.moreDetails).map((f) => f.name)).toEqual([
       "title",
       "meeting_mode",

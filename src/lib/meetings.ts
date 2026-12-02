@@ -14,12 +14,19 @@ export function meetingFields(
         (isAdmin || f.name !== "owner_name") &&
         (!calendar || !["due_date", "title", "related_to_id"].includes(f.name)),
     )
-    .map((f) => ({
-      ...f,
-      label: f.name === "related_to_id" ? "Company / contact" : f.label,
-      required: ["title", "due_date", "meeting_mode"].includes(f.name) || Boolean(f.required),
-      moreDetails: !primary.includes(f.name),
-    }));
+    .map((f) => {
+      const field = { ...f };
+      if (field.name === "meeting_mode") {
+        delete field.dependsOn;
+        delete field.showWhen;
+      }
+      return {
+        ...field,
+        label: f.name === "related_to_id" ? "Company / contact" : f.label,
+        required: ["title", "due_date", "meeting_mode"].includes(f.name) || Boolean(f.required),
+        moreDetails: !primary.includes(f.name),
+      };
+    });
 }
 export function prepareMeetingPayload(
   payload: Record<string, unknown>,
