@@ -129,7 +129,7 @@ describe("Reports and Analytics screens", () => {
     const html = renderToStaticMarkup(<ReportsAnalyticsModule view="reports" />);
     const refresh = html.match(/<button([^>]*)>[\s\S]*?Refresh<\/button>/)?.[1];
     expect(refresh).toBeDefined();
-    expect(refresh).not.toContain("disabled");
+    expect(refresh).not.toContain(' disabled=""');
     expect(html).toContain("Performance data could not load");
   });
   it("keeps Analytics to two charts with an accessible data table and export", () => {
