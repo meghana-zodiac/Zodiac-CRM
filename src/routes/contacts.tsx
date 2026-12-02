@@ -33,11 +33,8 @@ import { ApolloProspector } from "@/components/crm/apollo-prospector";
 import {
   accountsQuery,
   activitiesQuery,
-  bdStageLabel,
   contactsQuery,
   createRecord,
-  currency,
-  dealsQuery,
   formatDate,
   formatDateTime,
   fullName,
@@ -55,7 +52,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { StatusPill, activityTone, bdTone } from "@/components/crm/status-pill";
+import { StatusPill, activityTone } from "@/components/crm/status-pill";
 import { gmailComposeUrl } from "@/lib/contact-links";
 
 function formatElapsed(seconds: number) {
@@ -93,7 +90,6 @@ function ContactsPage() {
   const contacts = useQuery(contactsQuery());
   const accounts = useQuery(accountsQuery());
   const activities = useQuery(activitiesQuery());
-  const deals = useQuery(dealsQuery());
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("list");
@@ -162,12 +158,6 @@ function ContactsPage() {
           )
         : [],
     [activities.data, openContact],
-  );
-
-  const contactDeals = useMemo(
-    () =>
-      openContact ? (deals.data ?? []).filter((deal) => deal.contact_id === openContact.id) : [],
-    [deals.data, openContact],
   );
 
   const logNote = useMutation({
@@ -714,36 +704,6 @@ function ContactsPage() {
                           </p>
                         </div>
                       </div>
-                    </section>
-
-                    <section className="space-y-2">
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        Proposals & SLAs ({contactDeals.length})
-                      </h3>
-                      {contactDeals.length ? (
-                        contactDeals.map((deal) => (
-                          <article
-                            key={deal.id}
-                            className="rounded-xl border border-border bg-surface p-3 shadow-panel"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-foreground">
-                                  {deal.deal_name}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {currency(deal.amount)} · Close {formatDate(deal.closing_date)}
-                                </p>
-                              </div>
-                              <StatusPill tone={bdTone(deal.stage)}>
-                                {bdStageLabel(deal.stage)}
-                              </StatusPill>
-                            </div>
-                          </article>
-                        ))
-                      ) : (
-                        <MobileEmpty message="No proposals are linked to this contact." />
-                      )}
                     </section>
                   </>
                 ) : null}

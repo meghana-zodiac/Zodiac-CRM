@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  Bell,
-  CheckCheck,
-  Clock3,
-  Eye,
-  FileSignature,
-  PhoneCall,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Bell, CheckCheck, Clock3, Eye, PhoneCall, Sparkles, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,25 +14,24 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { activitiesQuery, dealsQuery, formatDateTime, updateRecord } from "@/lib/crm";
+import { activitiesQuery, formatDateTime, updateRecord } from "@/lib/crm";
 import { supabase } from "@/integrations/supabase/client";
 import { PushNotificationControl } from "@/components/crm/push-notification-control";
 
 export type Notification = {
   id: string;
-  kind: "lead" | "sla" | "activity";
+  kind: "lead" | "activity";
   title: string;
   detail: string;
   timestamp: string | null;
   tone: "default" | "warning" | "danger";
-  href: "/leads" | "/deals" | "/tasks" | "/calls" | "/meetings";
+  href: "/leads" | "/tasks" | "/calls" | "/meetings";
   activityId?: string;
   serviceDetails?: Record<string, unknown>;
 };
 
 const KIND_META: Record<Notification["kind"], { icon: LucideIcon; label: string }> = {
   lead: { icon: Sparkles, label: "Lead assignment" },
-  sla: { icon: FileSignature, label: "SLA reminder" },
   activity: { icon: PhoneCall, label: "Activity alert" },
 };
 
@@ -63,19 +52,13 @@ function loadIds(key: string): string[] {
   }
 }
 
-function daysUntil(date: string | null, now: number) {
-  if (!date) return null;
-  const diff = new Date(date).getTime() - now;
-  return Math.ceil(diff / 86_400_000);
-}
-
 function activityHref(type: string): Notification["href"] {
   if (type === "Call") return "/calls";
   if (type === "Meeting") return "/meetings";
   return "/tasks";
 }
 
-/** Derives the live notification feed from leads, proposals and activities. */
+/** Derives the live notification feed from leads and activities. */
 export function useNotifications(enabled = true) {
   const [now, setNow] = useState(() => Date.now());
   const currentMember = useQuery({
@@ -116,7 +99,6 @@ export function useNotifications(enabled = true) {
       return data ?? [];
     },
   });
-  const deals = useQuery({ ...dealsQuery(), enabled });
   const activities = useQuery({ ...activitiesQuery(), enabled });
 
   const [read, setRead] = useState<string[]>([]);
@@ -164,27 +146,6 @@ export function useNotifications(enabled = true) {
         timestamp: lead.created_at,
         tone: "default",
         href: "/leads",
-      });
-    }
-
-    for (const deal of deals.data ?? []) {
-      if (deal.owner_name !== owner) continue;
-      if (deal.stage === "SLA Signed") continue;
-      const left = daysUntil(deal.closing_date, now);
-      if (left === null || left > 7) continue;
-      out.push({
-        id: `sla-${deal.id}`,
-        kind: "sla",
-        title:
-          left < 0
-            ? `SLA deadline overdue by ${Math.abs(left)}d`
-            : left === 0
-              ? "SLA deadline is today"
-              : `SLA deadline in ${left}d`,
-        detail: `${deal.deal_name} · ${deal.stage}${deal.service_line ? ` · ${deal.service_line}` : ""}`,
-        timestamp: deal.closing_date,
-        tone: left <= 0 ? "danger" : "warning",
-        href: "/deals",
       });
     }
 
@@ -263,7 +224,7 @@ export function useNotifications(enabled = true) {
     return out
       .filter((item) => !cleared.includes(item.id))
       .sort((a, b) => new Date(b.timestamp ?? 0).getTime() - new Date(a.timestamp ?? 0).getTime());
-  }, [leads.data, deals.data, activities.data, cleared, currentMember.data, now]);
+  }, [leads.data, activities.data, cleared, currentMember.data, now]);
 
   const unread = items.filter((item) => !read.includes(item.id));
 

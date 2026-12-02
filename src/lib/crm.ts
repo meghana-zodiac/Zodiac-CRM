@@ -87,12 +87,7 @@ export const OD_DELIVERABLES = ["SOPs", "Diagnostic Report", "Policy Framework"]
 export const BENCHMARK_METRICS = ["Base Salary", "Variable", "ESOPs", "Benefits"] as const;
 export const BENCHMARK_PERCENTILES = ["50th Percentile", "75th Percentile"] as const;
 
-export const LEAD_STATUSES = [
-  "New",
-  "Contacted",
-  "Converted",
-  "Not Interested",
-] as const;
+export const LEAD_STATUSES = ["New", "Contacted", "Converted", "Not Interested"] as const;
 
 export const LEAD_PRIORITIES = ["Hot", "Warm", "Cold"] as const;
 export type LeadPriority = (typeof LEAD_PRIORITIES)[number];
@@ -382,7 +377,7 @@ export const activityRelatedRecordsQuery = () =>
     queryKey: ["activity-related-records"],
     staleTime: 60_000,
     queryFn: async (): Promise<ActivityRelatedRecord[]> => {
-      const [accounts, contacts, leads, deals] = await Promise.all([
+      const [accounts, contacts, leads] = await Promise.all([
         supabase
           .from("accounts")
           .select("id,name")
@@ -398,13 +393,8 @@ export const activityRelatedRecordsQuery = () =>
           .select("id,company_name,contact_name")
           .order("created_at", { ascending: false })
           .limit(100),
-        supabase
-          .from("deals")
-          .select("id,deal_name")
-          .order("created_at", { ascending: false })
-          .limit(100),
       ]);
-      const failed = [accounts, contacts, leads, deals].find((result) => result.error);
+      const failed = [accounts, contacts, leads].find((result) => result.error);
       if (failed?.error) throw new Error(failed.error.message);
       return [
         ...(leads.data ?? []).map((row) => ({
@@ -415,10 +405,6 @@ export const activityRelatedRecordsQuery = () =>
         ...(contacts.data ?? []).map((row) => ({
           value: row.id,
           label: `[Contact] ${fullName(row.first_name, row.last_name)}`,
-        })),
-        ...(deals.data ?? []).map((row) => ({
-          value: row.id,
-          label: `[Proposal] ${row.deal_name}`,
         })),
       ];
     },

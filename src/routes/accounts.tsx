@@ -19,7 +19,7 @@ import { RowActions } from "@/components/crm/row-actions";
 import { ClientDetails, ClientActivityStatus } from "@/components/crm/client-details";
 import { accountFields, clientCreationFields } from "@/components/crm/field-defs";
 import { ownerMatches, useOwnerScope } from "@/components/crm/owner-filter";
-import { accountsQuery, contactsQuery, dealsQuery, type Account } from "@/lib/crm";
+import { accountsQuery, contactsQuery, type Account } from "@/lib/crm";
 import {
   clientContractsQuery,
   contractMatchesStatus,
@@ -60,7 +60,6 @@ function AccountsPage() {
   const accounts = useQuery(accountsQuery());
   const contacts = useQuery(contactsQuery());
   const contracts = useQuery(clientContractsQuery());
-  const deals = useQuery(dealsQuery());
   const [systemFilter, setSystemFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -98,10 +97,6 @@ function AccountsPage() {
         const c = contractMap.get(a.id);
         return (
           contractMatchesStatus(c, status) &&
-          (systemFilter !== "with-deals" ||
-            (deals.data ?? []).some(
-              (deal) => deal.account_id === a.id && !deal.stage.startsWith("Closed"),
-            )) &&
           (systemFilter !== "no-contacts" ||
             !(contacts.data ?? []).some((contact) => contact.account_id === a.id)) &&
           (!term ||
@@ -134,7 +129,7 @@ function AccountsPage() {
           Number(Boolean(contractMap.get(b.id))) - Number(Boolean(contractMap.get(a.id))) ||
           a.name.localeCompare(b.name),
       );
-  }, [scoped, search, status, contractMap, systemFilter, deals.data, contacts.data]);
+  }, [scoped, search, status, contractMap, systemFilter, contacts.data]);
   useEffect(() => {
     setPage(1);
   }, [owner]);
@@ -208,7 +203,6 @@ function AccountsPage() {
                 }}
               >
                 <option value="all">All clients</option>
-                <option value="with-deals">With open deals</option>
                 <option value="no-contacts">Missing linked contacts</option>
               </select>
             </label>

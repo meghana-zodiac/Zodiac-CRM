@@ -4,7 +4,6 @@ import {
   BarChart3,
   PieChart,
   Building2,
-  FileSignature,
   Sparkles,
   GraduationCap,
   CalendarRange,
@@ -48,7 +47,6 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: "Corporate Leads", to: "/leads", icon: Sparkles },
       { label: "Clients", to: "/accounts", icon: Building2 },
-      { label: "BD Proposals & SLAs", to: "/deals", icon: FileSignature },
       { label: "Daily Performance", to: "/daily-performance", icon: ClipboardList },
       { label: "Team Performance", to: "/team-performance", icon: UsersRound },
     ],
@@ -76,3 +74,9 @@ export const BD_OWNERS = ["Nuzhat", "Edward"] as const;
 export type BdOwner = (typeof BD_OWNERS)[number];
 
 export const teamMembers: string[] = [...BD_OWNERS];
+
+export const mobileNavItems = [
+  { label: "Home", to: "/", icon: Home },
+  { label: "Leads", to: "/leads", icon: Sparkles },
+  { label: "Clients", to: "/accounts", icon: Building2 },
+] as const;

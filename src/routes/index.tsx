@@ -5,27 +5,23 @@ import {
   Building2,
   CheckSquare,
   Contact,
-  FileSignature,
   Plus,
   Sparkles,
   UserCog,
 } from "lucide-react";
 
 import {
-  BD_STAGES,
   TRAINING_STATUSES,
   activitiesQuery,
   compareActivityDates,
-  currency,
   dashboardOverviewQuery,
-  dealsQuery,
   dueBadge,
   formatDateTime,
   isToday,
   leadDashboardCountsQuery,
   trainingRequestsQuery,
 } from "@/lib/crm";
-import { StatusPill, activityTone, bdTone } from "@/components/crm/status-pill";
+import { StatusPill, activityTone } from "@/components/crm/status-pill";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { bdTeamMembersQuery } from "@/lib/poa";
 import { buildBdTeamPerformance } from "@/lib/bd-team-performance";
@@ -53,7 +49,6 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const openBdStages = BD_STAGES.filter((stage) => stage !== "SLA Signed");
 const openTrainingStages = TRAINING_STATUSES.filter((status) => status !== "Completed & Invoiced");
 
 function HomePage() {
@@ -62,18 +57,14 @@ function HomePage() {
   const teamMembers = useQuery(bdTeamMembersQuery());
   const leadCounts = useQuery(leadDashboardCountsQuery());
   const overview = useQuery(dashboardOverviewQuery());
-  const deals = useQuery(dealsQuery());
   const activities = useQuery(activitiesQuery());
   const trainingRequests = useQuery(trainingRequestsQuery());
 
-  const dealList = (deals.data ?? []).filter((row) => ownerMatches(owner, row.owner_name));
   const activityList = (activities.data ?? []).filter((row) => ownerMatches(owner, row.owner_name));
   const requestList = (trainingRequests.data ?? []).filter((row) =>
     ownerMatches(owner, row.owner_name),
   );
 
-  const pendingSlas = dealList.filter((deal) => deal.stage !== "SLA Signed");
-  const pendingSlaValue = pendingSlas.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
   const pendingTraining = requestList.filter(
     (request) => request.status !== "Completed & Invoiced",
   );
@@ -87,7 +78,7 @@ function HomePage() {
     members: teamMembers.data ?? [],
     viewer: identity.member,
     ownerFilter: owner,
-    deals: deals.data ?? [],
+    deals: [],
     activities: activities.data ?? [],
     trainingRequests: trainingRequests.data ?? [],
     isToday,
@@ -95,19 +86,13 @@ function HomePage() {
   const performanceLoading =
     identity.isLoading ||
     teamMembers.isPending ||
-    deals.isPending ||
     activities.isPending ||
     trainingRequests.isPending;
   const performanceError =
     teamMembers.isError ||
-    deals.isError ||
     activities.isError ||
     trainingRequests.isError ||
     (!identity.isLoading && !identity.member);
-  const maxBdCount = Math.max(
-    1,
-    ...openBdStages.map((stage) => dealList.filter((deal) => deal.stage === stage).length),
-  );
   const maxTrainingCount = Math.max(
     1,
     ...openTrainingStages.map(
@@ -146,13 +131,6 @@ function HomePage() {
       to: "/contacts",
     },
     {
-      label: "Proposals & SLAs",
-      value: String(overview.data?.counts.deals ?? 0),
-      sub: `${pendingSlas.length} active · ${currency(pendingSlaValue)}`,
-      icon: FileSignature,
-      to: "/deals",
-    },
-    {
       label: "Trainer profiles",
       value: String(overview.data?.counts.trainers ?? 0),
       sub: `${pendingTraining.length} training requests pending`,
@@ -170,7 +148,7 @@ function HomePage() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <Link
             key={stat.label}
@@ -199,26 +177,30 @@ function HomePage() {
             <Sparkles className="size-4 text-primary" />
           </div>
           <ul className="divide-y divide-border">
-            {(overview.data?.records ?? []).map((record) => (
-              <li key={`${record.type}-${record.id}`}>
-                <Link
-                  to={record.to}
-                  className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{record.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">{record.detail}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <StatusPill tone="neutral">{record.type}</StatusPill>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {formatDateTime(record.created_at)}
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-            {!overview.isLoading && (overview.data?.records.length ?? 0) === 0 ? (
+            {(overview.data?.records.filter((record) => record.type !== "Proposal") ?? []).map(
+              (record) => (
+                <li key={`${record.type}-${record.id}`}>
+                  <Link
+                    to={record.to}
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{record.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">{record.detail}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <StatusPill tone="neutral">{record.type}</StatusPill>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {formatDateTime(record.created_at)}
+                      </p>
+                    </div>
+                  </Link>
+                </li>
+              ),
+            )}
+            {!overview.isLoading &&
+            (overview.data?.records.filter((record) => record.type !== "Proposal").length ?? 0) ===
+              0 ? (
               <li className="px-4 py-8 text-center text-sm text-muted-foreground">
                 No records have been added yet
               </li>
@@ -241,13 +223,6 @@ function HomePage() {
             >
               <span>Client meetings</span>
               <strong className="tabular-nums">{meetingsToday.length}</strong>
-            </Link>
-            <Link
-              to="/deals"
-              className="flex items-center justify-between rounded-md bg-muted/60 px-3 py-3 text-sm hover:bg-muted"
-            >
-              <span>Active proposals</span>
-              <strong className="tabular-nums">{pendingSlas.length}</strong>
             </Link>
             <Link
               to="/training-requests"
@@ -294,8 +269,8 @@ function HomePage() {
       <section className="rounded-lg border border-border bg-surface p-4 shadow-panel">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">BD Team Performance</h2>
-          <Link to="/deals" className="text-xs font-medium text-primary hover:underline">
-            Open pipeline
+          <Link to="/team-performance" className="text-xs font-medium text-primary hover:underline">
+            View performance
           </Link>
         </div>
         {performanceLoading ? (
@@ -323,12 +298,7 @@ function HomePage() {
               <div key={entry.id} className="rounded-lg border border-border bg-background p-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-foreground">{entry.owner}</p>
-                  <StatusPill tone="info">{entry.openDeals} active deals</StatusPill>
                 </div>
-                <p className="mt-2 text-xl font-semibold tabular-nums text-foreground">
-                  {currency(entry.pipelineValue)}
-                </p>
-                <p className="text-xs text-muted-foreground">Open pipeline value</p>
                 <dl className="mt-3 grid grid-cols-1 gap-2 text-center sm:grid-cols-3">
                   <div className="rounded-md bg-muted/60 py-2">
                     <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">
@@ -361,40 +331,7 @@ function HomePage() {
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-lg border border-border bg-surface p-4 shadow-panel">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Staffing & consulting SLA pipeline
-            </h2>
-            <Link to="/deals" className="text-xs font-medium text-primary hover:underline">
-              Open board
-            </Link>
-          </div>
-          <ul className="space-y-3">
-            {openBdStages.map((stage) => {
-              const stageDeals = dealList.filter((deal) => deal.stage === stage);
-              const value = stageDeals.reduce((sum, deal) => sum + (deal.amount ?? 0), 0);
-              return (
-                <li key={stage}>
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="text-foreground">{stage}</span>
-                    <span className="tabular-nums text-muted-foreground">
-                      {stageDeals.length} proposals · {currency(value)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2 rounded-full bg-muted">
-                    <div
-                      className="h-2 rounded-full bg-primary/80"
-                      style={{ width: `${Math.max(4, (stageDeals.length / maxBdCount) * 100)}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
+      <div>
         <section className="rounded-lg border border-border bg-surface p-4 shadow-panel">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-foreground">L&D training pipeline</h2>
@@ -435,7 +372,7 @@ function HomePage() {
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div>
         <section className="rounded-lg border border-border bg-surface p-4 shadow-panel">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Upcoming activities</h2>
@@ -466,34 +403,6 @@ function HomePage() {
             })}
             {upcoming.length === 0 ? (
               <li className="py-6 text-center text-sm text-muted-foreground">Nothing scheduled</li>
-            ) : null}
-          </ul>
-        </section>
-
-        <section className="rounded-lg border border-border bg-surface shadow-panel lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Latest BD proposals</h2>
-            <Link to="/deals" className="text-xs font-medium text-primary hover:underline">
-              View all
-            </Link>
-          </div>
-          <ul className="divide-y divide-border">
-            {dealList.slice(0, 5).map((deal) => (
-              <li key={deal.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{deal.deal_name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {deal.accounts?.name ?? "—"} · {deal.service_line ?? "—"} ·{" "}
-                    {currency(deal.amount)}
-                  </p>
-                </div>
-                <StatusPill tone={bdTone(deal.stage)}>{deal.stage}</StatusPill>
-              </li>
-            ))}
-            {dealList.length === 0 ? (
-              <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-                No proposals yet
-              </li>
             ) : null}
           </ul>
         </section>
