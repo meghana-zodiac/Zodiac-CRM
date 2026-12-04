@@ -1375,6 +1375,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      search_crm_records: {
+        Args: { p_query: string; p_owner?: string; p_limit?: number };
+        Returns: {
+          id: string;
+          kind: string;
+          title: string;
+          subtitle: string;
+          owner_name: string | null;
+          total_count: number;
+        }[];
+      };
       create_client_group_with_agreement: {
         Args: { p_client: Json; p_contract?: Json | null; p_contacts?: Json };
         Returns: string;

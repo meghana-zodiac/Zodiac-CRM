@@ -27,14 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { GlobalSearch } from "./global-search";
 import { mobileNavItems, navGroups } from "./nav-data";
 import { RecordDialog } from "./record-dialog";
 import { ScheduleDrawer } from "./schedule-drawer";
@@ -49,7 +42,7 @@ import { CallUpdateDialog } from "./call-update-dialog";
 import { UpdateBanner } from "./update-banner";
 import type { ReviewCall } from "@/lib/call-updates";
 
-import { accountsQuery, contactsQuery, fullName } from "@/lib/crm";
+import { accountsQuery } from "@/lib/crm";
 
 type QuickCreate = "lead" | "contact" | null;
 
@@ -178,50 +171,6 @@ function RouteProgress() {
     >
       <div className="h-full w-2/5 animate-route-progress bg-brand-accent shadow-[0_0_10px_var(--color-brand-accent)]" />
     </div>
-  );
-}
-
-function GlobalSearch({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-}) {
-  const contacts = useQuery({ ...contactsQuery(), enabled: open });
-  const accounts = useQuery({ ...accountsQuery(), enabled: open });
-
-  return (
-    <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput aria-label="Search records" />
-      <CommandList>
-        <CommandEmpty>No records found.</CommandEmpty>
-        <CommandGroup heading="Contacts">
-          {(contacts.data ?? []).slice(0, 6).map((contact) => (
-            <CommandItem
-              key={contact.id}
-              value={`${fullName(contact.first_name, contact.last_name)} ${contact.email ?? ""}`}
-              asChild
-            >
-              <Link to="/contacts" onClick={() => onOpenChange(false)}>
-                {fullName(contact.first_name, contact.last_name)}
-                <span className="ml-auto text-xs text-muted-foreground">{contact.email}</span>
-              </Link>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        <CommandGroup heading="Accounts">
-          {(accounts.data ?? []).slice(0, 6).map((account) => (
-            <CommandItem key={account.id} value={account.name} asChild>
-              <Link to="/accounts" onClick={() => onOpenChange(false)}>
-                {account.name}
-                <span className="ml-auto text-xs text-muted-foreground">{account.industry}</span>
-              </Link>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </CommandDialog>
   );
 }
 

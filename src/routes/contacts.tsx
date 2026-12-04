@@ -1,3 +1,4 @@
+import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,6 +148,8 @@ function ContactsPage() {
     setProfileTab("details");
     setOpenContact(contact);
   };
+
+  useLinkedCrmRecord("contacts", openProfile);
 
   const contactActivities = useMemo(
     () =>
