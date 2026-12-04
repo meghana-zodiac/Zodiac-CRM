@@ -96,5 +96,6 @@ describe("Global search interface", () => {
     expect(html).toContain("/accounts?record=client-id");
     expect(html).toContain("/contacts?record=contact-id");
     expect(html).toContain("24 matches");
+    expect(html).not.toContain("1 matches");
   });
 });
