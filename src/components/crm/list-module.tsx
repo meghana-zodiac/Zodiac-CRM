@@ -1,3 +1,4 @@
+import { useLinkedCrmRecord } from "./use-linked-crm-record";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
@@ -98,6 +99,13 @@ export function ListModule<T extends { id: string }>({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
   const [viewing, setViewing] = useState<T | null>(null);
+  useLinkedCrmRecord(
+    "leads",
+    (record) => {
+      setViewing(record as unknown as T);
+    },
+    table === "leads",
+  );
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);

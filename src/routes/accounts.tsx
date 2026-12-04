@@ -1,3 +1,4 @@
+import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -67,6 +68,15 @@ function AccountsPage() {
   const { owner } = useOwnerScope();
   const [status, setStatus] = useState<ClientStatusFilter>("all");
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [linkedAccount, setLinkedAccount] = useState<Account | null>(null);
+  useLinkedCrmRecord("accounts", (account) => {
+    setLinkedAccount(account);
+    setSearch("");
+    setSystemFilter("all");
+    setStatus("all");
+    setSection("contacts");
+    setViewingId(account.id);
+  });
   const [editing, setEditing] = useState<Account | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -85,10 +95,13 @@ function AccountsPage() {
   );
   const scoped = useMemo(
     () =>
-      (accounts.data ?? []).filter((a) =>
-        ownerMatches(owner, contractMap.get(a.id)?.owner_name ?? a.owner_name),
-      ),
-    [accounts.data, owner, contractMap],
+      [
+        ...(accounts.data ?? []),
+        ...(linkedAccount && !(accounts.data ?? []).some((a) => a.id === linkedAccount.id)
+          ? [linkedAccount]
+          : []),
+      ].filter((a) => ownerMatches(owner, contractMap.get(a.id)?.owner_name ?? a.owner_name)),
+    [accounts.data, owner, contractMap, linkedAccount],
   );
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
