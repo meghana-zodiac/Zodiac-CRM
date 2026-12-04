@@ -1,3 +1,4 @@
+import { telephoneUrl } from "@/lib/phone-links";
 import { TaskDetailsSheet } from "./task-details-sheet";
 import { useLinkedActivity } from "./use-linked-activity";
 import { useMemo, useState } from "react";
@@ -515,7 +516,7 @@ export function ActivityModule({
                           {taskContact.phones.map((phone) => (
                             <a
                               key={`phone-${phone}`}
-                              href={`tel:${phone}`}
+                              href={telephoneUrl(phone)}
                               data-call-record-id={activity.related_to_id ?? undefined}
                               data-call-record-type={activity.related_to_type ?? undefined}
                               className="font-medium text-primary underline-offset-2 hover:underline"

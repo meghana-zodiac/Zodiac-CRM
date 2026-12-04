@@ -1,7 +1,8 @@
+import { LEAD_FOLLOW_UP_FIELDS, leadFollowUpValues } from "@/lib/lead-follow-up";
 import { CALL_STATUSES, CALL_STATUS_STYLE, isCallStatus, type CallStatus } from "@/lib/call-status";
 import { ConvertLeadButton } from "@/components/crm/convert-lead-button";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -43,7 +44,7 @@ import {
 } from "@/lib/crm";
 import { syncCeipalLeadContacts, syncCeipalLeads } from "@/lib/ceipal.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { whatsappNumber } from "@/lib/phone-links";
+import { whatsappNumber, telephoneUrl, dialNumbers } from "@/lib/phone-links";
 import { leadPriorityStyle, LEAD_PRIORITY_STYLES } from "@/lib/lead-priority";
 import { ownerMatches, useOwnerScope } from "@/components/crm/owner-filter";
 import {
@@ -380,6 +381,21 @@ function LeadsPage() {
   const [activityTitle, setActivityTitle] = useState("Follow up");
   const [activityLead, setActivityLead] = useState<Lead | null>(null);
   const [hideActivityType, setHideActivityType] = useState(false);
+  const activityFormFields = useMemo(
+    () => (hideActivityType ? LEAD_FOLLOW_UP_FIELDS : activityFields(activityType)),
+    [hideActivityType, activityType],
+  );
+  const activityDraft = useMemo(
+    () => ({
+      title: activityTitle,
+      activity_type: activityType,
+      status: "Pending",
+      owner_name: activityLead?.owner_name ?? null,
+      related_to_type: "Corporate Lead",
+    }),
+    [activityTitle, activityType, activityLead],
+  );
+
   const activeLeadsQuery = tab === "ceipal" ? ceipalLeads : uploadedLeads;
   const activeRows = activeLeadsQuery.data ?? [];
   const visibleRows = activeRows.filter(
@@ -625,14 +641,7 @@ function LeadsPage() {
       className: "truncate px-3 py-2.5 text-muted-foreground",
       inlineEditable: true,
       render: (row) =>
-        inlineCell(
-          row,
-          "phone",
-          undefined,
-          false,
-          row.phone ? `tel:${row.phone}` : undefined,
-          "Call number",
-        ),
+        inlineCell(row, "phone", undefined, false, telephoneUrl(row.phone), "Call number"),
     },
     {
       header: "Phone 2",
@@ -640,14 +649,7 @@ function LeadsPage() {
       className: "truncate px-3 py-2.5 text-muted-foreground",
       inlineEditable: true,
       render: (row) =>
-        inlineCell(
-          row,
-          "phone_2",
-          undefined,
-          false,
-          row.phone_2 ? `tel:${row.phone_2}` : undefined,
-          "Call number",
-        ),
+        inlineCell(row, "phone_2", undefined, false, telephoneUrl(row.phone_2), "Call number"),
     },
     {
       header: "Landline",
@@ -655,14 +657,7 @@ function LeadsPage() {
       className: "truncate px-3 py-2.5 text-muted-foreground",
       inlineEditable: true,
       render: (row) =>
-        inlineCell(
-          row,
-          "landline",
-          undefined,
-          false,
-          row.landline ? `tel:${row.landline}` : undefined,
-          "Call number",
-        ),
+        inlineCell(row, "landline", undefined, false, telephoneUrl(row.landline), "Call number"),
     },
     {
       header: "Email ID",
@@ -941,13 +936,15 @@ function LeadsPage() {
                 { label: "Phone 1", value: row.phone },
                 { label: "Phone 2", value: row.phone_2 },
                 { label: "Landline", value: row.landline },
-              ].filter((item): item is { label: string; value: string } => Boolean(item.value));
+              ].flatMap((item) =>
+                dialNumbers(item.value).map((value) => ({ label: item.label, value })),
+              );
               const whatsappNumber = row.phone ?? row.phone_2;
               const openActivity = (type: ActivityType, title: string) => {
                 setActivityLead(row);
                 setActivityType(type);
                 setActivityTitle(title);
-                setHideActivityType(false);
+                setHideActivityType(type === "Task");
                 setActivityDialogOpen(true);
               };
 
@@ -972,15 +969,18 @@ function LeadsPage() {
                     {inlineCell(row, "notes")}
                   </div>
 
-                  <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain">
+                  <div className="flex flex-wrap gap-1.5">
                     {numbers.map(({ label, value }) => (
                       <a
-                        key={label}
-                        href={`tel:${value}`}
-                        className="inline-flex min-w-fit items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                        key={`${label}-${value}`}
+                        href={telephoneUrl(value)}
+                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
                         aria-label={`Call ${label}: ${value}`}
                       >
-                        <Phone className="size-3.5" /> {label}: {value}
+                        <Phone className="size-3.5 shrink-0" />{" "}
+                        <span className="break-all">
+                          {label}: {value}
+                        </span>
                       </a>
                     ))}
                     {whatsappNumber ? (
@@ -988,7 +988,7 @@ function LeadsPage() {
                         href={whatsappUrl(whatsappNumber)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-w-fit items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
                       >
                         <MessageCircle className="size-3.5" /> WhatsApp
                       </a>
@@ -998,14 +998,15 @@ function LeadsPage() {
                         href={gmailComposeUrl(row.email)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-w-fit items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
                       >
-                        <Mail className="size-3.5" /> Email: {row.email}
+                        <Mail className="size-3.5 shrink-0" />{" "}
+                        <span className="break-all">Email: {row.email}</span>
                       </a>
                     ) : null}
                     <button
                       type="button"
-                      className="inline-flex min-w-fit items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
                       onClick={() =>
                         openActivity("Call", `Call with ${row.contact_name ?? row.company_name}`)
                       }
@@ -1014,7 +1015,7 @@ function LeadsPage() {
                     </button>
                     <button
                       type="button"
-                      className="inline-flex min-w-fit items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+                      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
                       onClick={() => openActivity("Task", `Follow up: ${row.company_name}`)}
                     >
                       <Clock3 className="size-3.5" /> Follow-up
@@ -1039,24 +1040,14 @@ function LeadsPage() {
                 ? "Choose the follow-up date, reminder, priority and notes. The task is already linked to this lead."
                 : undefined
             }
-            fields={
-              hideActivityType
-                ? activityFields("Task").filter((field) => field.name !== "activity_type")
-                : activityFields(activityType)
-            }
-            record={{
-              title: activityTitle,
-              activity_type: activityType,
-              status: "Pending",
-              owner_name: activityLead?.owner_name ?? null,
-              related_to_type: "Corporate Lead",
-            }}
+            fields={activityFormFields}
+            record={activityDraft}
             fixedValues={
               activityLead
                 ? {
                     related_to_type: "Corporate Lead",
                     related_to_id: activityLead.id,
-                    ...(hideActivityType ? { activity_type: "Task" } : {}),
+                    ...(hideActivityType ? leadFollowUpValues(activityLead) : {}),
                   }
                 : undefined
             }
