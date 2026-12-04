@@ -36,7 +36,7 @@ export function SearchResults({
           <section key={kind} aria-label={`${kind} results`}>
             <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
               {kind === "Lead" ? "Leads" : kind === "Client" ? "Clients" : "Contacts"} ·{" "}
-              {items[0]!.total_count} matches
+              {items[0]!.total_count} {items[0]!.total_count === 1 ? "match" : "matches"}
             </h3>
             <ul className="space-y-1">
               {items.map((r) => (

@@ -1,3 +1,4 @@
+import { whatsappNumber } from "@/lib/phone-links";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -349,7 +350,7 @@ function ContactsPage() {
                           <ContactAction
                             href={
                               contact.phone
-                                ? `https://wa.me/${contact.phone.replace(/\D/g, "")}`
+                                ? `https://wa.me/${whatsappNumber(contact.phone)}`
                                 : null
                             }
                             label="WhatsApp"
@@ -535,9 +536,7 @@ function ContactsPage() {
                 />
                 <ContactAction
                   href={
-                    openContact.phone
-                      ? `https://wa.me/${openContact.phone.replace(/\D/g, "")}`
-                      : null
+                    openContact.phone ? `https://wa.me/${whatsappNumber(openContact.phone)}` : null
                   }
                   label="WhatsApp"
                   icon={MessageCircle}
