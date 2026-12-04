@@ -10,3 +10,24 @@ export function whatsappNumber(value: string): string {
       ? `91${digits.slice(1)}`
       : digits;
 }
+
+/** Extract dialable numbers without changing the stored contact text. */
+export function dialNumbers(value: string | null | undefined): string[] {
+  if (!value) return [];
+  const numbers = value.split(/[\n,;/|]+/).flatMap((part) => {
+    const base = part.split(/\b(?:ext(?:ension)?\.?|x)\s*[:.=]?/i)[0] ?? "";
+    return (base.match(/\+?\d[\d\s().-]*\d/g) ?? [])
+      .map((number) => {
+        const digits = number.replace(/\D/g, "");
+        return digits.length >= 7 && digits.length <= 15
+          ? `${number.trim().startsWith("+") ? "+" : ""}${digits}`
+          : "";
+      })
+      .filter(Boolean);
+  });
+  return [...new Set(numbers)];
+}
+export function telephoneUrl(value: string | null | undefined): string | undefined {
+  const number = dialNumbers(value)[0];
+  return number ? `tel:${number}` : undefined;
+}
