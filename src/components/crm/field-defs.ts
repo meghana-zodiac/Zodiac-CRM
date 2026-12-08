@@ -232,6 +232,7 @@ export const leadFields: FieldDef[] = [
   { name: "phone_2", label: "Phone 2", type: "tel" },
   { name: "landline", label: "Landline", type: "tel" },
   { name: "email", label: "Email ID", type: "email" },
+  { name: "email_2", label: "Email 2", type: "email" },
   { name: "industry", label: "Industry", moreDetails: true },
   { name: "city", label: "Current location", moreDetails: true },
   { name: "country", label: "Country (company / property)", moreDetails: true },
