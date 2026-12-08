@@ -91,7 +91,7 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
         }
       : {}),
   };
-  // One activity per automatic log, including repeated saves and lost-response retries.
+  // The database saves the call and its linked follow-up task in one transaction.
   const { error } = await supabase.from("activities").upsert({
     id: call.activity?.id ?? log.id,
     title: `Call to ${log.phone_number ?? "unknown number"}`,
@@ -107,31 +107,6 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
   });
   if (error) throw new Error(error.message);
 
-  if (followUpAt) {
-    const { data: task, error: taskError } = await supabase
-      .from("activities")
-      .select("*")
-      .eq("id", followUpId)
-      .maybeSingle();
-    if (taskError)
-      throw new Error(`Call updates saved, but the follow-up could not load: ${taskError.message}`);
-    const { error: followUpError } = await supabase.from("activities").upsert({
-      id: followUpId,
-      title: `${input.nextAction}: ${log.phone_number ?? "Call follow-up"}`,
-      activity_type: "Task",
-      status: task?.status ?? "Pending",
-      due_date: followUpAt,
-      notes: input.notes.trim() || null,
-      owner_name: log.rep_name,
-      priority: input.priority,
-      related_to_type: relatedType,
-      related_to_id: relatedId,
-      service_details: { source: "Call follow-up", call_log_id: log.id },
-    });
-    if (followUpError) {
-      throw new Error(`Call updates saved, but the follow-up failed: ${followUpError.message}`);
-    }
-  }
   // Clearing the optional date never deletes a saved task. Manage it explicitly in Tasks.
   // Do not write estimated elapsed time into the actual duration_seconds column.
 }

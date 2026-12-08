@@ -363,13 +363,48 @@ export const dealsQuery = () =>
       ),
   });
 
+const activityRows = () => supabase.from("activities").select("*");
+
+async function readActivityPages(query: typeof activityRows) {
+  const rows: Activity[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = unwrap<Activity[]>(
+      await query()
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1),
+    );
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
 export const activitiesQuery = () =>
   queryOptions({
     queryKey: ["activities"],
     queryFn: async () =>
-      unwrap<Activity[]>(
-        await supabase.from("activities").select("*").order("created_at", { ascending: false }),
-      ),
+      unwrap<Activity[]>(await activityRows().order("created_at", { ascending: false })),
+  });
+
+export const taskActivitiesQuery = () =>
+  queryOptions({
+    queryKey: ["activities", "tasks"],
+    queryFn: () => readActivityPages(() => activityRows().eq("activity_type", "Task")),
+  });
+
+export const activityAlertsQuery = () =>
+  queryOptions({
+    queryKey: ["activities", "alerts"],
+    refetchInterval: 30_000,
+    queryFn: () => {
+      const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      return readActivityPages(() =>
+        activityRows().or(
+          `and(status.neq.Completed,or(due_date.not.is.null,reminder_at.not.is.null)),and(activity_type.eq.Meeting,status.eq.Completed,due_date.gte.${weekAgo})`,
+        ),
+      );
+    },
   });
 
 export const activityRelatedRecordsQuery = () =>

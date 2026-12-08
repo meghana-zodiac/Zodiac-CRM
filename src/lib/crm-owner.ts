@@ -4,8 +4,11 @@ function canonicalOwner(value: string | null | undefined) {
   return name === "nuzhat" ? "nuzhat k" : name;
 }
 
+export function sameCrmOwner(left: string, right: string | null | undefined) {
+  const expected = canonicalOwner(left);
+  return Boolean(expected) && expected === canonicalOwner(right);
+}
+
 export function matchesCrmOwner(filter: string, owner: string | null | undefined) {
-  if (filter === "all") return true;
-  const expected = canonicalOwner(filter);
-  return Boolean(expected) && expected === canonicalOwner(owner);
+  return filter === "all" || sameCrmOwner(filter, owner);
 }
