@@ -675,6 +675,21 @@ function LeadsPage() {
         ),
     },
     {
+      header: "Email 2",
+      width: 200,
+      className: "truncate px-3 py-2.5 text-muted-foreground",
+      inlineEditable: true,
+      render: (row) =>
+        inlineCell(
+          row,
+          "email_2",
+          undefined,
+          false,
+          row.email_2 ? gmailComposeUrl(row.email_2) : undefined,
+          "Compose email",
+        ),
+    },
+    {
       header: "Date of birth",
       moreDetails: true,
       width: 120,
@@ -898,6 +913,7 @@ function LeadsPage() {
               row.company_name,
               row.contact_name,
               row.email,
+              row.email_2,
               row.phone,
               row.phone_2,
               row.landline,
