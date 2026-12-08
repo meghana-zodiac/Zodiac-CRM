@@ -54,6 +54,7 @@ export function ListModule<T extends { id: string }>({
   filterPlacement = "sidebar",
   rowClassName,
   showSerialNumbers = false,
+  leadingColumn,
   freezeTable = false,
   fixedColumnWidths = false,
   groupBy,
@@ -85,6 +86,7 @@ export function ListModule<T extends { id: string }>({
   filterPlacement?: "sidebar" | "toolbar";
   rowClassName?: (row: T) => string;
   showSerialNumbers?: boolean;
+  leadingColumn?: Column<T>;
   freezeTable?: boolean;
   fixedColumnWidths?: boolean;
   groupBy?: (row: T) => string;
@@ -126,10 +128,12 @@ export function ListModule<T extends { id: string }>({
       ))}
     </dl>
   );
+  const showLeadingColumn = showSerialNumbers || Boolean(leadingColumn);
+  const leadingWidth = leadingColumn?.width ?? 64;
   const fixedTableWidth = fixedColumnWidths
     ? groupedColumns.reduce(
         (sum, column) => sum + (column.width ?? 160),
-        (showSerialNumbers ? 64 : 0) + (desktopActions ? 200 : 0) + actionWidth,
+        (showLeadingColumn ? leadingWidth : 0) + (desktopActions ? 200 : 0) + actionWidth,
       )
     : undefined;
   const compactColumns = (mobileColumns ?? columns).filter(
@@ -380,9 +384,15 @@ export function ListModule<T extends { id: string }>({
                         >
                           <div className="mb-2.5 flex items-start justify-between gap-3">
                             <div className="flex min-w-0 items-start gap-2">
-                              {showSerialNumbers ? (
+                              {showLeadingColumn ? (
                                 <span className="mt-0.5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-                                  #{(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
+                                  {leadingColumn ? (
+                                    <>
+                                      {leadingColumn.header}: {leadingColumn.render(row)}
+                                    </>
+                                  ) : (
+                                    <>#{(page - 1) * ROWS_PER_PAGE + rowIndex + 1}</>
+                                  )}
                                 </span>
                               ) : null}
                               <div className="min-w-0 text-[15px] font-semibold leading-5 text-foreground">
@@ -472,7 +482,7 @@ export function ListModule<T extends { id: string }>({
                   >
                     {fixedColumnWidths ? (
                       <colgroup>
-                        {showSerialNumbers ? <col style={{ width: 64 }} /> : null}
+                        {showLeadingColumn ? <col style={{ width: leadingWidth }} /> : null}
                         {groupedColumns.map((column) => (
                           <col key={column.header} style={{ width: column.width ?? 160 }} />
                         ))}
@@ -482,12 +492,12 @@ export function ListModule<T extends { id: string }>({
                     ) : null}
                     <thead className={freezeTable ? "sticky top-0 z-20 bg-surface" : undefined}>
                       <tr className="border-b border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {showSerialNumbers ? (
+                        {showLeadingColumn ? (
                           <th
                             scope="col"
                             className={`w-20 px-3 py-2.5 ${freezeTable ? "sticky left-0 z-30 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}
                           >
-                            Sr. No.
+                            {leadingColumn?.header ?? "Sr. No."}
                           </th>
                         ) : null}
                         {groupedColumns.map((column) => (
@@ -507,7 +517,7 @@ export function ListModule<T extends { id: string }>({
                               <td
                                 colSpan={
                                   groupedColumns.length +
-                                  (showSerialNumbers ? 1 : 0) +
+                                  (showLeadingColumn ? 1 : 0) +
                                   (desktopActions ? 1 : 0) +
                                   1
                                 }
@@ -524,11 +534,13 @@ export function ListModule<T extends { id: string }>({
                             className={`cursor-pointer transition-colors hover:bg-muted/40 ${rowClassName?.(row) ?? ""}`}
                             onClick={() => openDetails(row)}
                           >
-                            {showSerialNumbers ? (
+                            {showLeadingColumn ? (
                               <td
                                 className={`px-3 py-2.5 font-medium tabular-nums text-muted-foreground ${freezeTable ? "sticky left-0 z-10 bg-surface shadow-[1px_0_0_var(--border)]" : ""}`}
                               >
-                                {(page - 1) * ROWS_PER_PAGE + rowIndex + 1}
+                                {leadingColumn
+                                  ? leadingColumn.render(row)
+                                  : (page - 1) * ROWS_PER_PAGE + rowIndex + 1}
                               </td>
                             ) : null}
                             {groupedColumns.map((column) => (
@@ -583,7 +595,7 @@ export function ListModule<T extends { id: string }>({
                               <td
                                 colSpan={
                                   groupedColumns.length +
-                                  (showSerialNumbers ? 1 : 0) +
+                                  (showLeadingColumn ? 1 : 0) +
                                   (desktopActions ? 1 : 0) +
                                   1
                                 }
