@@ -763,7 +763,12 @@ function LeadsPage() {
               },
             ]}
             fixedColumnWidths
-            showSerialNumbers
+            leadingColumn={{
+              header: "Date",
+              width: 112,
+              render: (row) =>
+                new Date(row.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }),
+            }}
             freezeTable
             groupBy={leadCompanyKey}
             renderGroupHeader={(row, contactCount) => (
