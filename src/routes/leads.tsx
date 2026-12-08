@@ -505,8 +505,11 @@ function LeadsPage() {
       field: InlineLeadField;
       value: string | null;
     }) => updateRecord("leads", id, { [field]: value }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["leads"] });
+    onSuccess: async (_, { field }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["leads"] }),
+        ...(field === "notes" ? [queryClient.invalidateQueries({ queryKey: ["activities"] })] : []),
+      ]);
     },
     onError: (error: Error) => toast.error(`Lead could not be updated: ${error.message}`),
   });

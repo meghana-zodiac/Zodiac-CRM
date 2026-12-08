@@ -537,7 +537,13 @@ export function RecordDialog({
       }
     },
     onSuccess: () => {
-      for (const key of invalidateKeys ?? [table]) {
+      const keys = new Set(invalidateKeys ?? [table]);
+      if (
+        visibleFields.some((field) => field.name === "notes" || field.name === "contract.notes")
+      ) {
+        keys.add("activities");
+      }
+      for (const key of keys) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast.success(record?.["id"] ? "Record updated" : "Record created");

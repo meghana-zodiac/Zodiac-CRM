@@ -37,7 +37,7 @@ export function clientUpdateRows(input: ClientUpdateInput) {
       activity_type: "Task",
       status: "Completed",
       notes: input.notes.trim() || null,
-      service_details: { source: "Client update" },
+      service_details: { source: "Client update", explicit_follow_up: Boolean(input.followUpAt) },
     },
   ];
   if (input.followUpAt)
