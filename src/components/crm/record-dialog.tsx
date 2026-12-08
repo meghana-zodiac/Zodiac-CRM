@@ -1,3 +1,6 @@
+import { useServerFn } from "@tanstack/react-start";
+import { extractLeadDetails } from "@/lib/lead-ai-parser.functions";
+import { type ExtractedLead, type LeadExtraction } from "@/lib/lead-ai-parser";
 import { localDateTimeInput } from "@/lib/date-time-input";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -220,6 +223,25 @@ export function RecordDialog({
     ((!structuredContract && !values["contract.activity_status"]?.trim()) ||
       !(values["owner_name"] || fixedValues?.["owner_name"]));
   const contractPreview = commercialTerms(values["contract.terms"] ?? null);
+  const runLeadAI = useServerFn(extractLeadDetails);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiResult, setAiResult] = useState<LeadExtraction | null>(null);
+  const [aiChosen, setAiChosen] = useState(false);
+  const aiGeneration = useRef(0);
+  useEffect(() => {
+    aiGeneration.current += 1;
+    setAiBusy(false);
+    setAiError("");
+    setAiResult(null);
+    setAiChosen(false);
+  }, [open, record, effectiveFields]);
+  useEffect(
+    () => () => {
+      aiGeneration.current += 1;
+    },
+    [],
+  );
   const [pasteText, setPasteText] = useState("");
   const [pasteConflicts, setPasteConflicts] = useState<PasteConflict[]>([]);
   const [pasteReport, setPasteReport] = useState<PasteReport | null>(null);
@@ -321,6 +343,9 @@ export function RecordDialog({
       }
     }
     const parsedResult = parseSmartPasteForFields(table, pasteText, effectiveFields);
+    applyParsedDetails(parsedResult);
+  };
+  const applyParsedDetails = (parsedResult: ReturnType<typeof parseSmartPasteForFields>) => {
     const parsed = { ...parsedResult.values };
     const needsReview: PasteReport["review"] = [];
     for (const field of effectiveFields) {
@@ -379,6 +404,47 @@ export function RecordDialog({
         ? "Empty fields were filled. Review any differences before saving."
         : "Details sorted into the form. Please review before saving.",
     );
+  };
+
+  const applyAILead = (lead: ExtractedLead, warnings: string[]) => {
+    setAiChosen(true);
+    applyParsedDetails({
+      values: lead,
+      confidence: {},
+      unclassified: ["AI suggestions: check each field before saving.", ...warnings],
+    });
+  };
+  const sortWithAI = async () => {
+    if (aiBusy) return;
+    if (pasteText.length > 12000) {
+      setAiError("Please split the text into selections of up to 12,000 characters.");
+      return;
+    }
+    const generation = ++aiGeneration.current;
+    setAiBusy(true);
+    setAiError("");
+    setAiResult(null);
+    setAiChosen(false);
+    try {
+      const reply = await runLeadAI({ data: { text: pasteText } });
+      if (generation !== aiGeneration.current) return;
+      if (!reply.ok) {
+        setAiError(reply.error);
+        return;
+      }
+      setAiResult(reply.result);
+      if (reply.result.leads.length === 1)
+        applyAILead(reply.result.leads[0]!, reply.result.warnings);
+      else if (!reply.result.leads.length)
+        setAiError("No lead details were identified. Check the text or enter the fields manually.");
+    } catch {
+      if (generation === aiGeneration.current)
+        setAiError(
+          "AI parsing could not complete. Check your connection and CRM access, then try again. Your text is kept.",
+        );
+    } finally {
+      if (generation === aiGeneration.current) setAiBusy(false);
+    }
   };
 
   const applyPastedValue = (conflict: PasteConflict) => {
@@ -724,7 +790,15 @@ export function RecordDialog({
                 id={`${table}-smart-paste`}
                 rows={5}
                 value={pasteText}
-                onChange={(event) => setPasteText(event.target.value)}
+                disabled={aiBusy}
+                onChange={(event) => {
+                  setPasteText(event.target.value);
+                  setAiError("");
+                  setAiResult(null);
+                  setAiChosen(false);
+                  setPasteReport(null);
+                  setPasteConflicts([]);
+                }}
               />
               {table === "accounts" ? (
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -741,11 +815,61 @@ export function RecordDialog({
                 size="sm"
                 variant="secondary"
                 className="mt-2"
-                disabled={!pasteText.trim()}
-                onClick={sortPastedDetails}
+                disabled={!pasteText.trim() || aiBusy || mutation.isPending || aiChosen}
+                onClick={table === "leads" ? sortWithAI : sortPastedDetails}
               >
-                Sort into fields
+                {aiBusy ? "Sorting…" : "Sort into fields"}
               </Button>
+              {table === "leads" ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  AI sorting sends the pasted text to OpenRouter / Recursive Flint (free). Review
+                  before saving.
+                </p>
+              ) : null}
+              {aiError ? (
+                <div role="alert" className="mt-2 space-y-2 text-sm">
+                  <p>{aiError}</p>
+                  <Button type="button" variant="outline" size="sm" onClick={sortPastedDetails}>
+                    Use basic parsing
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Basic parsing works best with labelled fields. Check all details carefully.
+                  </p>
+                </div>
+              ) : null}
+              {aiResult && aiResult.leads.length > 1 ? (
+                <div className="mt-3 space-y-2">
+                  <p className="text-sm">
+                    {aiResult.leads.length} contacts found. Choose one to fill this form. Only that
+                    contact will be saved; paste again to add the others.
+                  </p>
+                  {aiResult.warnings.map((warning, i) => (
+                    <p key={i} className="text-xs text-amber-800">
+                      {warning}
+                    </p>
+                  ))}
+                  {aiResult.leads.map((lead, i) => (
+                    <Button
+                      key={i}
+                      type="button"
+                      variant="outline"
+                      className="h-auto w-full justify-start whitespace-normal text-left"
+                      disabled={aiChosen}
+                      onClick={() => applyAILead(lead, aiResult.warnings)}
+                    >
+                      {[
+                        lead.company_name,
+                        lead.contact_name,
+                        lead.designation,
+                        lead.phone,
+                        lead.email,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || `Contact ${i + 1}`}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
               {pasteReport ? (
                 <div className="mt-3 space-y-2 border-t border-primary/15 pt-3 text-xs">
                   <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900">
@@ -889,6 +1013,8 @@ export function RecordDialog({
           <Button
             onClick={() => mutation.mutate()}
             disabled={
+              aiBusy ||
+              (Boolean(aiResult && aiResult.leads.length > 1) && !aiChosen) ||
               missingRequired ||
               missingContractSelection ||
               (companyChoices.length > 1 && !companyChosen) ||
