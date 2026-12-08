@@ -15,7 +15,13 @@ import { Badge } from "@/components/ui/badge";
 import { RecordDialog } from "./record-dialog";
 import { activityFields } from "./field-defs";
 import { bdTeamMembersQuery } from "@/lib/poa";
-import { activitiesQuery, compareActivityDates, formatDateTime, type Activity } from "@/lib/crm";
+import {
+  activitiesQuery,
+  activityRelatedRecordsQuery,
+  compareActivityDates,
+  formatDateTime,
+  type Activity,
+} from "@/lib/crm";
 import { supabase } from "@/integrations/supabase/client";
 
 type RepFilter = "mine" | "all" | string;
@@ -58,6 +64,18 @@ export function ScheduleDrawer({
   const [addOpen, setAddOpen] = useState(false);
   const initializedRep = useRef(false);
   const activities = useQuery({ ...activitiesQuery(), enabled: open });
+  const relatedRecords = useQuery({ ...activityRelatedRecordsQuery(), enabled: addOpen });
+  const followUpFields = useMemo(
+    () =>
+      activityFields("Task", relatedRecords.data)
+        .filter((field) => !["activity_type", "status"].includes(field.name))
+        .map((field) =>
+          field.name === "due_date"
+            ? { ...field, label: "Follow-up date & time", required: true }
+            : field,
+        ),
+    [relatedRecords.data],
+  );
   const teamMembers = useQuery({ ...bdTeamMembersQuery(), enabled: open });
   const currentMember = useQuery({
     queryKey: ["schedule-current-member"],
@@ -257,8 +275,9 @@ export function ScheduleDrawer({
         onOpenChange={setAddOpen}
         table="activities"
         title="Add Follow-up"
-        description="Schedule a task, call or meeting linked to a CRM record."
-        fields={activityFields()}
+        description="Add a dated follow-up to Tasks."
+        fields={followUpFields}
+        fixedValues={{ activity_type: "Task", status: "Pending" }}
         record={{
           related_to_type: "Corporate Lead",
           activity_type: "Task",

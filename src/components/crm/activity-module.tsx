@@ -20,6 +20,7 @@ import {
   ACTIVITY_STATUSES,
   activityRelatedRecordsQuery,
   activitiesQuery,
+  taskActivitiesQuery,
   compareActivityDates,
   dueBadge,
   formatDateTime,
@@ -92,7 +93,8 @@ export function ActivityModule({
   title: string;
   createLabel: string;
 }) {
-  const activities = useQuery(activitiesQuery());
+  const activityQuery = type === "Task" ? taskActivitiesQuery() : activitiesQuery();
+  const activities = useQuery(activityQuery);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -117,24 +119,26 @@ export function ActivityModule({
     enabled: dialogOpen || Boolean(viewing),
   });
 
+  const scopedMember = teamMembers.data?.find((member) => member.display_name === ownerFilter);
   const all = (activities.data ?? []).filter(
     (activity) =>
       activity.activity_type === type &&
-      ownerMatches(ownerFilter, activity.owner_name) &&
+      (ownerMatches(ownerFilter, activity.owner_name) ||
+        (scopedMember && ownerMatches(scopedMember.email, activity.owner_name))) &&
       !["Cancelled", "Rescheduled"].includes(activity.meeting_outcome ?? ""),
   );
 
   const toggleComplete = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) =>
+    mutationFn: ({ id, status }: { id: string; status: Activity["status"] }) =>
       updateRecord("activities", id, {
         status,
         completed_at: status === "Completed" ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
       }),
     onMutate: async ({ id, status }) => {
-      await queryClient.cancelQueries({ queryKey: ["activities"] });
-      const previous = queryClient.getQueryData<Activity[]>(["activities"]);
-      queryClient.setQueryData<Activity[]>(["activities"], (current = []) =>
+      await queryClient.cancelQueries({ queryKey: activityQuery.queryKey, exact: true });
+      const previous = queryClient.getQueryData<Activity[]>(activityQuery.queryKey);
+      queryClient.setQueryData<Activity[]>(activityQuery.queryKey, (current = []) =>
         current.map((activity) =>
           activity.id === id
             ? {
@@ -150,7 +154,7 @@ export function ActivityModule({
     onSuccess: () => toast.success("Activity updated"),
     onError: (error: Error, _variables, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(["activities"], context.previous);
+        queryClient.setQueryData(activityQuery.queryKey, context.previous);
       }
       toast.error(error.message);
     },

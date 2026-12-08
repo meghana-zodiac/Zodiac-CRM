@@ -14,7 +14,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { activitiesQuery, formatDateTime, updateRecord } from "@/lib/crm";
+import { activityAlertsQuery, formatDateTime, updateRecord } from "@/lib/crm";
+import { sameCrmOwner } from "@/lib/crm-owner";
 import { supabase } from "@/integrations/supabase/client";
 import { PushNotificationControl } from "@/components/crm/push-notification-control";
 
@@ -27,6 +28,7 @@ export type Notification = {
   tone: "default" | "warning" | "danger";
   href: "/leads" | "/tasks" | "/calls" | "/meetings";
   activityId?: string;
+  opensExactActivity?: boolean;
   serviceDetails?: Record<string, unknown>;
 };
 
@@ -70,15 +72,15 @@ export function useNotifications(enabled = true) {
       if (authError || !auth.user) throw authError ?? new Error("Not signed in");
       const { data, error } = await supabase
         .from("bd_team_members")
-        .select("display_name,access_role,access_status,active")
+        .select("display_name,email,access_status,active")
         .eq("id", auth.user.id)
         .single();
       if (error) throw error;
       return {
         userId: auth.user.id,
         displayName: data.display_name,
-        isAdmin:
-          data.access_role === "primary_admin" && data.access_status === "approved" && data.active,
+        email: data.email,
+        approved: data.access_status === "approved" && data.active,
       };
     },
   });
@@ -99,7 +101,10 @@ export function useNotifications(enabled = true) {
       return data ?? [];
     },
   });
-  const activities = useQuery({ ...activitiesQuery(), enabled });
+  const activities = useQuery({
+    ...activityAlertsQuery(),
+    enabled: enabled && currentMember.data?.approved === true,
+  });
 
   const [read, setRead] = useState<string[]>([]);
   const [cleared, setCleared] = useState<string[]>([]);
@@ -129,7 +134,7 @@ export function useNotifications(enabled = true) {
 
   const items = useMemo<Notification[]>(() => {
     const owner = currentMember.data?.displayName;
-    if (!owner) return [];
+    if (!owner || !currentMember.data?.approved) return [];
     const out: Notification[] = [];
     const weekAgo = Date.now() - 7 * 86_400_000;
 
@@ -150,15 +155,21 @@ export function useNotifications(enabled = true) {
     }
 
     for (const activity of activities.data ?? []) {
-      if (activity.owner_name !== owner) continue;
+      if (
+        !sameCrmOwner(owner, activity.owner_name) &&
+        !sameCrmOwner(currentMember.data.email, activity.owner_name)
+      )
+        continue;
+      if (activity.meeting_outcome === "Cancelled" || activity.meeting_outcome === "Rescheduled")
+        continue;
       if (activity.status !== "Completed") {
         const serviceDetails =
           activity.service_details && typeof activity.service_details === "object"
             ? (activity.service_details as Record<string, unknown>)
             : {};
         const snoozedUntil =
-          typeof serviceDetails.notification_snoozed_until === "string"
-            ? serviceDetails.notification_snoozed_until
+          typeof serviceDetails["notification_snoozed_until"] === "string"
+            ? serviceDetails["notification_snoozed_until"]
             : null;
         if (snoozedUntil && new Date(snoozedUntil).getTime() > now) continue;
         const dueTime = activity.due_date ? new Date(activity.due_date).getTime() : null;
@@ -181,7 +192,8 @@ export function useNotifications(enabled = true) {
             : reminderReached
               ? "reminder"
               : "due";
-        const notificationDate = activity.reminder_at ?? activity.due_date;
+        const notificationDate =
+          reminderReached && !meetingSoon ? activity.reminder_at : activity.due_date;
         const minutesToMeeting =
           dueTime === null ? null : Math.max(0, Math.ceil((dueTime - now) / 60_000));
         out.push({
@@ -201,6 +213,8 @@ export function useNotifications(enabled = true) {
           tone: overdue ? "danger" : "warning",
           href: activityHref(activity.activity_type),
           activityId: activity.id,
+          opensExactActivity:
+            activity.activity_type === "Task" || activity.activity_type === "Meeting",
           serviceDetails,
         });
       } else if (
@@ -390,7 +404,13 @@ export function NotificationsDrawer({
                           className="h-7 gap-1 px-2 text-[11px]"
                           asChild
                         >
-                          <Link to={item.href} onClick={() => onOpenChange(false)}>
+                          <Link
+                            to={item.href}
+                            search={
+                              item.opensExactActivity ? { activity: item.activityId } : undefined
+                            }
+                            onClick={() => onOpenChange(false)}
+                          >
                             <Eye className="size-3" /> Open
                           </Link>
                         </Button>

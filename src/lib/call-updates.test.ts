@@ -4,7 +4,7 @@ const database = vi.hoisted(() => ({
   activities: new Map<string, Record<string, unknown>>(),
   writes: vi.fn(),
   logWrites: vi.fn(),
-  failTask: false,
+  failSave: false,
   signedIn: true,
   log: {
     id: "call-1",
@@ -35,23 +35,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           return { error: null };
         }
         database.writes(row);
+        if (database.failSave) return { error: { message: "Follow-up could not be saved" } };
         database.activities.set(String(row["id"]), row);
-        if (row["activity_type"] === "Task" && database.failTask) {
-          database.failTask = false;
-          return { error: { message: "Lost response" } };
-        }
         return { error: null };
       },
-      delete: () => ({
-        eq: (_field: string, id: string) => ({
-          eq: (_jsonField: string, callId: string) => {
-            const row = database.activities.get(id);
-            const details = row?.["service_details"] as Record<string, unknown> | undefined;
-            if (details?.["call_log_id"] === callId) database.activities.delete(id);
-            return Promise.resolve({ error: null });
-          },
-        }),
-      }),
     }),
   },
 }));
@@ -81,7 +68,7 @@ const input: CallUpdateInput = {
 beforeEach(() => {
   vi.clearAllMocks();
   database.activities.clear();
-  database.failTask = false;
+  database.failSave = false;
   database.signedIn = true;
 });
 
@@ -142,33 +129,30 @@ describe("call updates", () => {
     expect(database.log.duration_seconds).toBeNull();
   });
 
-  it("retries partial follow-up saves using the existing task ID even after reopening", async () => {
-    database.failTask = true;
-    const scheduled = { ...input, followUpAt: "2026-11-14T06:00:00Z" };
-    await expect(saveCallUpdates(call, scheduled)).rejects.toThrow("follow-up failed");
-    await saveCallUpdates(call, { ...scheduled, followUpId: "new-dialog-id" });
-    expect(database.activities.size).toBe(2);
-    expect(database.activities.has("followup-1")).toBe(true);
-    expect(database.activities.has("new-dialog-id")).toBe(false);
-  });
-
-  it("preserves completed follow-ups when only the call notes are changed", async () => {
-    const scheduled = { ...input, followUpAt: "2026-11-14T06:00:00Z" };
+  it("submits the date and stable task link on the call write", async () => {
+    const scheduled = { ...input, followUpAt: "2026-11-14T11:30:00+05:30" };
     await saveCallUpdates(call, scheduled);
-    database.activities.get("followup-1")!["status"] = "Completed";
-    await saveCallUpdates(call, { ...scheduled, notes: "Updated note" });
-    expect(database.activities.get("followup-1")?.["status"]).toBe("Completed");
+    await saveCallUpdates(call, { ...scheduled, followUpId: "new-dialog-id" });
+    expect(database.writes).toHaveBeenCalledTimes(2);
+    expect(database.writes).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        activity_type: "Call",
+        service_details: expect.objectContaining({
+          follow_up_at: "2026-11-14T06:00:00.000Z",
+          follow_up_activity_id: "followup-1",
+        }),
+      }),
+    );
   });
 
-  it("preserves saved tasks when a follow-up date is cleared", async () => {
-    await saveCallUpdates(call, { ...input, followUpAt: "2026-11-14T06:00:00Z" });
-    database.activities.set("unrelated", {
-      id: "unrelated",
-      service_details: { call_log_id: "another-call" },
-    });
-    await saveCallUpdates(call, input);
-    expect(database.activities.has("followup-1")).toBe(true);
-    expect(database.activities.has("unrelated")).toBe(true);
+  it("keeps the draft retryable when the atomic save fails", async () => {
+    const scheduled = { ...input, followUpAt: "2026-11-14T06:00:00Z" };
+    database.failSave = true;
+    await expect(saveCallUpdates(call, scheduled)).rejects.toThrow("Follow-up could not be saved");
+    expect(database.activities.size).toBe(0);
+    database.failSave = false;
+    await saveCallUpdates(call, scheduled);
+    expect(database.activities.size).toBe(1);
   });
 
   it("does not save updates without an authenticated user", async () => {

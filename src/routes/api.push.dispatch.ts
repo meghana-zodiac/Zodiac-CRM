@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import webpush from "web-push";
 
+import { sameCrmOwner } from "@/lib/crm-owner";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 type ActivityRow = {
@@ -52,42 +53,55 @@ async function dispatchPushNotifications() {
   if (!publicKey || !privateKey) throw new Error("VAPID keys are not configured.");
   webpush.setVapidDetails(subject, publicKey, privateKey);
 
-  const { data: activityData, error: activityError } = await supabaseAdmin
-    .from("activities")
-    .select("id,title,activity_type,due_date,reminder_at,owner_name,service_details")
-    .neq("status", "Completed")
-    .not("owner_name", "is", null)
-    .limit(1000);
-  if (activityError) throw activityError;
+  const now = Date.now();
+  const oldest = now - 10 * 60_000;
+  const start = new Date(oldest).toISOString();
+  const end = new Date(now).toISOString();
+  const dueActivities: ActivityRow[] = [];
+  const pageSize = 500;
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabaseAdmin
+      .from("activities")
+      .select("id,title,activity_type,due_date,reminder_at,owner_name,service_details")
+      .neq("status", "Completed")
+      .not("owner_name", "is", null)
+      .or("meeting_outcome.is.null,meeting_outcome.not.in.(Cancelled,Rescheduled)")
+      .or(
+        ["due_date", "reminder_at", "service_details->>notification_snoozed_until"]
+          .map((field) => `and(${field}.gte.${start},${field}.lte.${end})`)
+          .join(","),
+      )
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+
+    for (const activity of data as ActivityRow[]) {
+      const effective =
+        snoozedUntil(activity.service_details) ?? activity.reminder_at ?? activity.due_date;
+      const timestamp = effective ? Date.parse(effective) : NaN;
+      if (timestamp >= oldest && timestamp <= now) dueActivities.push(activity);
+    }
+    if (data.length < pageSize) break;
+  }
+  if (dueActivities.length === 0) return { activities: 0, sent: 0, failed: 0 };
 
   const { data: members, error: memberError } = await supabaseAdmin
     .from("bd_team_members")
-    .select("id,display_name")
+    .select("id,display_name,email")
     .eq("active", true)
     .eq("access_status", "approved");
   if (memberError) throw memberError;
 
-  const memberByName = new Map(
-    (members ?? []).map((member) => [member.display_name.trim().toLowerCase(), member.id]),
-  );
-  const now = Date.now();
-  const oldest = now - 10 * 60_000;
-  const dueActivities = ((activityData ?? []) as ActivityRow[]).filter((activity) => {
-    const effective =
-      snoozedUntil(activity.service_details) ?? activity.reminder_at ?? activity.due_date;
-    if (!effective) return false;
-    const timestamp = new Date(effective).getTime();
-    return Number.isFinite(timestamp) && timestamp >= oldest && timestamp <= now;
+  const assignedActivities = dueActivities.flatMap((activity) => {
+    const owners = (members ?? []).filter(
+      (member) =>
+        sameCrmOwner(member.display_name, activity.owner_name) ||
+        sameCrmOwner(member.email, activity.owner_name),
+    );
+    return owners.length === 1 ? [{ activity, userId: owners[0]!.id }] : [];
   });
-  if (dueActivities.length === 0) return { activities: 0, sent: 0, failed: 0 };
-
-  const userIds = [
-    ...new Set(
-      dueActivities
-        .map((activity) => memberByName.get(activity.owner_name!.trim().toLowerCase()))
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
+  const userIds = [...new Set(assignedActivities.map(({ userId }) => userId))];
   if (userIds.length === 0) return { activities: dueActivities.length, sent: 0, failed: 0 };
 
   const { data: subscriptions, error: subscriptionError } = await supabaseAdmin
@@ -99,9 +113,7 @@ async function dispatchPushNotifications() {
 
   let sent = 0;
   let failed = 0;
-  for (const activity of dueActivities) {
-    const userId = memberByName.get(activity.owner_name!.trim().toLowerCase());
-    if (!userId) continue;
+  for (const { activity, userId } of assignedActivities) {
     const effective =
       snoozedUntil(activity.service_details) ?? activity.reminder_at ?? activity.due_date!;
     for (const subscription of (subscriptions ?? []).filter((item) => item.user_id === userId)) {
@@ -126,7 +138,10 @@ async function dispatchPushNotifications() {
           JSON.stringify({
             title: reminderTitle(activity, now),
             body: `${activity.title} · ${activity.owner_name}`,
-            href: activityHref(activity.activity_type),
+            href:
+              activity.activity_type === "Call"
+                ? activityHref(activity.activity_type)
+                : `${activityHref(activity.activity_type)}?activity=${activity.id}`,
             tag: `activity-${activity.id}-${effective}`,
           }),
           { TTL: 60 * 60, urgency: "high" },
