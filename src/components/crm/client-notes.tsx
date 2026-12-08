@@ -20,7 +20,7 @@ export function ClientNotes({ account, canEdit }: { account: Account; canEdit: b
     mutationFn: (submitted: string) => saveClientNotes(account.id, baseline, submitted),
     onSuccess: async (_, submitted) => {
       await Promise.all(
-        ["accounts", "proposal-shares", "performance-auto"].map((key) =>
+        ["accounts", "activities", "proposal-shares", "performance-auto"].map((key) =>
           qc.invalidateQueries({ queryKey: [key] }),
         ),
       );
