@@ -1,4 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
+import { parseLeadLocally } from "@/lib/lead-local-parser";
 import { extractLeadDetails } from "@/lib/lead-ai-parser.functions";
 import { type ExtractedLead, type LeadExtraction } from "@/lib/lead-ai-parser";
 import { localDateTimeInput } from "@/lib/date-time-input";
@@ -235,6 +236,7 @@ export function RecordDialog({
   const [aiError, setAiError] = useState("");
   const [aiResult, setAiResult] = useState<LeadExtraction | null>(null);
   const [aiChosen, setAiChosen] = useState(false);
+  const [extractionMethod, setExtractionMethod] = useState<"local" | "ai">("local");
   const aiGeneration = useRef(0);
   useEffect(() => {
     aiGeneration.current += 1;
@@ -413,13 +415,29 @@ export function RecordDialog({
     );
   };
 
-  const applyAILead = (lead: ExtractedLead, warnings: string[]) => {
+  const applyAILead = (lead: ExtractedLead, warnings: string[], method = extractionMethod) => {
     setAiChosen(true);
     applyParsedDetails({
       values: lead,
       confidence: {},
-      unclassified: ["AI suggestions: check each field before saving.", ...warnings],
+      unclassified: [
+        method === "local"
+          ? "Detected locally. Check each field before saving; the original text is retained in Notes."
+          : "AI suggestions: check each field before saving.",
+        ...warnings,
+      ],
     });
+  };
+  const sortLocally = () => {
+    aiGeneration.current += 1;
+    setAiBusy(false);
+    setAiError("");
+    setAiChosen(false);
+    setExtractionMethod("local");
+    const result = parseLeadLocally(pasteText);
+    setAiResult(result);
+    if (result.leads.length === 1) applyAILead(result.leads[0]!, result.warnings, "local");
+    else if (!result.leads.length) setAiError(result.warnings.join(" "));
   };
   const sortWithAI = async () => {
     if (aiBusy) return;
@@ -427,6 +445,7 @@ export function RecordDialog({
       setAiError("Please split the text into selections of up to 12,000 characters.");
       return;
     }
+    setExtractionMethod("ai");
     const generation = ++aiGeneration.current;
     setAiBusy(true);
     setAiError("");
@@ -441,7 +460,7 @@ export function RecordDialog({
       }
       setAiResult(reply.result);
       if (reply.result.leads.length === 1)
-        applyAILead(reply.result.leads[0]!, reply.result.warnings);
+        applyAILead(reply.result.leads[0]!, reply.result.warnings, "ai");
       else if (!reply.result.leads.length)
         setAiError("No lead details were identified. Check the text or enter the fields manually.");
     } catch {
@@ -822,16 +841,31 @@ export function RecordDialog({
                 size="sm"
                 variant="secondary"
                 className="mt-2"
-                disabled={!pasteText.trim() || aiBusy || mutation.isPending || aiChosen}
-                onClick={table === "leads" ? sortWithAI : sortPastedDetails}
+                disabled={
+                  !pasteText.trim() || mutation.isPending || (table !== "leads" && aiChosen)
+                }
+                onClick={table === "leads" ? sortLocally : sortPastedDetails}
               >
-                {aiBusy ? "Sorting…" : "Sort into fields"}
+                Sort into fields
               </Button>
               {table === "leads" ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  AI sorting sends the pasted text to OpenRouter / Recursive Flint (free). Review
-                  before saving.
-                </p>
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 ml-2"
+                    disabled={!pasteText.trim() || aiBusy || mutation.isPending}
+                    onClick={sortWithAI}
+                  >
+                    {aiBusy ? "AI is working…" : "Improve with AI (optional)"}
+                  </Button>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Sort into fields works immediately on this device. Optional AI sends the pasted
+                    text to OpenRouter / Recursive Flint (free) and may be slow. Review before
+                    saving.
+                  </p>
+                </>
               ) : null}
               {aiBusy && aiWaiting ? (
                 <p role="status" className="mt-2 text-xs text-muted-foreground">
@@ -842,11 +876,17 @@ export function RecordDialog({
               {aiError ? (
                 <div role="alert" className="mt-2 space-y-2 text-sm">
                   <p>{aiError}</p>
-                  <Button type="button" variant="outline" size="sm" onClick={sortPastedDetails}>
-                    Use basic parsing
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={table === "leads" ? sortLocally : sortPastedDetails}
+                  >
+                    Use local sorting
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                    Basic parsing works best with labelled fields. Check all details carefully.
+                    Your text and existing fields are kept. Local sorting does not need the AI
+                    connection.
                   </p>
                 </div>
               ) : null}
