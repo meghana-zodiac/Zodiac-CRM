@@ -225,6 +225,13 @@ export function RecordDialog({
   const contractPreview = commercialTerms(values["contract.terms"] ?? null);
   const runLeadAI = useServerFn(extractLeadDetails);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiWaiting, setAiWaiting] = useState(false);
+  useEffect(() => {
+    setAiWaiting(false);
+    if (!aiBusy) return;
+    const timer = setTimeout(() => setAiWaiting(true), 15000);
+    return () => clearTimeout(timer);
+  }, [aiBusy]);
   const [aiError, setAiError] = useState("");
   const [aiResult, setAiResult] = useState<LeadExtraction | null>(null);
   const [aiChosen, setAiChosen] = useState(false);
@@ -603,13 +610,7 @@ export function RecordDialog({
       }
     },
     onSuccess: () => {
-      const keys = new Set(invalidateKeys ?? [table]);
-      if (
-        visibleFields.some((field) => field.name === "notes" || field.name === "contract.notes")
-      ) {
-        keys.add("activities");
-      }
-      for (const key of keys) {
+      for (const key of invalidateKeys ?? [table]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
       toast.success(record?.["id"] ? "Record updated" : "Record created");
@@ -830,6 +831,12 @@ export function RecordDialog({
                 <p className="mt-2 text-xs text-muted-foreground">
                   AI sorting sends the pasted text to OpenRouter / Recursive Flint (free). Review
                   before saving.
+                </p>
+              ) : null}
+              {aiBusy && aiWaiting ? (
+                <p role="status" className="mt-2 text-xs text-muted-foreground">
+                  The free AI model is still working. This can take up to two minutes. Your text is
+                  kept.
                 </p>
               ) : null}
               {aiError ? (
