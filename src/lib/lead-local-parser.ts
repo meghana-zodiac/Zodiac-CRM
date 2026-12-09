@@ -111,9 +111,18 @@ const countries = [
 
 function birthDate(raw: string): string | undefined {
   const indian = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw.trim());
-  const iso = indian
-    ? `${indian[3]}-${indian[2]!.padStart(2, "0")}-${indian[1]!.padStart(2, "0")}`
-    : raw.trim();
+  const written = /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+),?\s+(\d{4})$/i.exec(raw.trim());
+  const month = written
+    ? ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(
+        written[2]!.slice(0, 3).toLowerCase(),
+      ) + 1
+    : 0;
+  const iso =
+    written && month
+      ? `${written[3]}-${String(month).padStart(2, "0")}-${written[1]!.padStart(2, "0")}`
+      : indian
+        ? `${indian[3]}-${indian[2]!.padStart(2, "0")}-${indian[1]!.padStart(2, "0")}`
+        : raw.trim();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`) : new Date(NaN);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso
     ? iso
@@ -146,6 +155,38 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
     fragments.length === 1 && !/\d,\d/.test(raw)
       ? raw.split(/,\s*/).map((v) => v.trim())
       : fragments;
+  const prosePeople: string[] = [];
+  // Sentence grammar supplies the association; never treat "operates in" as a city.
+  const identities = [
+    ...raw.matchAll(
+      /(?:^|[.!?]\s+)([\p{L}][\p{L}.'-]+(?:\s+[\p{L}][\p{L}.'-]+){1,3})\s+(?:is|works as)\s+(?:(?:the|an?)\s+)?([^.!?;\n]+?)\s+(?:at|with|for)\s+([^!?;\n]+?)\s+(?:in|based in|located in)\s+([^.!?;\n]+)/giu,
+    ),
+  ];
+  for (const identity of identities) {
+    prosePeople.push(identity[1]!.trim());
+    lead.contact_name ??= identity[1]!.trim();
+    lead.designation ??= identity[2]!.trim();
+    lead.company_name ??= identity[3]!.trim();
+    const location = identity[4]!.split(",").map((entry) => entry.trim());
+    lead.city ??= location[0];
+    lead.country ??= countries.find((entry) =>
+      location.slice(1).some((part) => part.toLowerCase() === entry.toLowerCase()),
+    );
+  }
+  const businessSector =
+    /\b(?:company|business|organisation|organization|it)\s+operates?\s+in\s+([^.!?;\n]+)/i.exec(
+      raw,
+    )?.[1];
+  if (businessSector)
+    lead.industry = businessSector.trim().replace(/^the\s+|\s+(?:industry|sector)$/gi, "");
+  const based =
+    /\b(?:based|located|headquartered)\s+(?:in|at)\s+([^,.!?;\n]+)(?:,\s*([^.!?;\n]+))?/i.exec(raw);
+  if (based) {
+    lead.city ??= based[1]!.trim();
+    lead.country ??= countries.find(
+      (entry) => entry.toLowerCase() === based[2]?.trim().toLowerCase(),
+    );
+  }
   const consumed = new Set<number>();
   for (const [i, fragment] of chunks.entries()) {
     const labelled = /^([^:]{1,40}):\s*(.+)$/.exec(fragment);
@@ -241,7 +282,7 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   }
   const allEmails = emails(raw);
   const alternateEmail =
-    /(?:email\s*2|alt(?:ernate)?\s*(?:e?mail)?|secondary\s*(?:e?mail)?)\s*:?\s*([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.exec(
+    /(?:email\s*2|alt(?:ernate)?\s*(?:e?mail)?|secondary\s*(?:e?mail)?)\s*:?\s*(?:is\s+)?([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.exec(
       raw,
     )?.[1];
   lead.email = allEmails.find((email) => email.toLowerCase() !== alternateEmail?.toLowerCase());
@@ -249,7 +290,7 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   if (allEmails.length > 2)
     warnings.push("More than two emails were found. Extra emails remain in Notes.");
   const dob =
-    /\b(?:dob|born|date of birth)\s*:?\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})\b/i.exec(
+    /\b(?:dob|born|date of birth)\s*:?\s*(?:(?:is|on|was)\s+)?(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+,?\s+\d{4})\b/i.exec(
       raw,
     )?.[1] ?? lead.age_or_dob;
   if (dob) {
@@ -305,7 +346,7 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   if (unique.length > 3)
     warnings.push("More than three phone numbers were found. Extra numbers remain in Notes.");
   const priority =
-    /\b(?:priority\s*:?\s*(hot|warm|cold|high|medium|low)|(hot|warm|cold|high|medium|low)\s+priority)\b/i.exec(
+    /\b(?:priority\s*:?\s*(hot|warm|cold|high|medium|low)|(hot|warm|cold|high|medium|low)[\s-]+priority)\b/i.exec(
       raw,
     );
   const priorityValue = (priority?.[1] ?? priority?.[2] ?? lead.priority)?.toLowerCase();
@@ -345,14 +386,14 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   lead.notes = raw.trim();
   if (!lead.company_name && (chunks.length <= 1 || /\b(?:is|works|based|located)\b/i.test(raw))) {
     const basic = parseLeadPasteDetailed(raw);
-    for (const field of ["company_name", "contact_name", "city", "industry"] as const)
+    for (const field of ["company_name", "contact_name"] as const)
       if (!lead[field] && basic.values[field]) {
         lead[field] = basic.values[field];
         warnings.push(`Please verify the suggested ${field.replace(/_/g, " ")}.`);
       }
   }
   const distinctPeople = new Set(
-    [...people, ...(lead.contact_name ? [lead.contact_name] : [])].map((name) =>
+    [...people, ...prosePeople, ...(lead.contact_name ? [lead.contact_name] : [])].map((name) =>
       name.toLowerCase().replace(/^(?:mr|ms|mrs|dr)\.?\s+/, ""),
     ),
   );
