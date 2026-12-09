@@ -7,6 +7,48 @@ const kavita =
   "Fwd: re: leadership workshop quote - Kavita Nair / k.nair@crestlinehealth.in / 022-49017723 / Pune / Crestline Healthcare Ltd / needs Q1 batch for ~45 managers / VP - People & Culture / mobile +91 98192-44318 / spoke briefly at webinar / secondary kavita.nair.vp@yahoo.co.in / India / Healthcare & Pharma / tentative value ₹12,75,000 / priority: medium / born 23/11/1982 / alternate number 020-26149980 / follow up after 15th";
 
 describe("local lead extraction", () => {
+  it("maps the full natural paragraph without using the industry as a city", () => {
+    const paragraph =
+      "Neha Kapoor is the VP of People & Culture at BrightPath Solutions Pvt Ltd in Pune, India. The company operates in Healthcare & Pharma. We spoke at a webinar about training 25 managers, with a tentative budget of ₹6,75,000. This is a high-priority lead, and we should follow up next week. Her mobile number is +91 90000-10002, the office landline is 020-40001234, and her alternate number is 022-40005678. Her primary email is neha@example.com, and her secondary email is neha.hr@example.com. Her date of birth is 12 September 1985.";
+    expect(parseLeadLocally(paragraph).leads[0]).toMatchObject({
+      contact_name: "Neha Kapoor",
+      company_name: "BrightPath Solutions Pvt Ltd",
+      designation: "VP of People & Culture",
+      city: "Pune",
+      country: "India",
+      industry: "Healthcare & Pharma",
+      age_or_dob: "1985-09-12",
+      priority: "Hot",
+      estimated_value: "675000",
+      phone: "+91 90000-10002",
+      phone_2: "022-40005678",
+      landline: "020-40001234",
+      email: "neha@example.com",
+      email_2: "neha.hr@example.com",
+      source: "Event",
+      notes: paragraph,
+    });
+  });
+  it("handles another person's paragraph with a different sector and written birthday", () => {
+    const paragraph =
+      "Arjun Shah works as a Sales Director at Beacon Labs in Chennai, India. It operates in Manufacturing. His date of birth is 3rd Feb 1990. This is a low-priority lead.";
+    expect(parseLeadLocally(paragraph).leads[0]).toMatchObject({
+      contact_name: "Arjun Shah",
+      company_name: "Beacon Labs",
+      designation: "Sales Director",
+      city: "Chennai",
+      country: "India",
+      industry: "Manufacturing",
+      age_or_dob: "1990-02-03",
+      priority: "Cold",
+    });
+  });
+  it("leaves an unsupported location blank instead of inventing one from the sector", () => {
+    const lead = parseLeadLocally("The company operates in Manufacturing. Please call next week.")
+      .leads[0];
+    expect(lead?.city).toBeUndefined();
+    expect(lead?.industry).toBe("Manufacturing");
+  });
   it.each([
     [
       rohan,
