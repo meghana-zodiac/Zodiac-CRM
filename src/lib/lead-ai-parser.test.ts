@@ -158,7 +158,7 @@ describe("AI lead extraction boundary", () => {
       max_price: { prompt: 0, completion: 0, request: 0 },
     });
     expect(payload.models).toBeUndefined();
-    expect(payload.reasoning).toBeUndefined();
+    expect(payload.reasoning).toEqual({ effort: "low", exclude: true });
   });
   it("does not retry 429 or expose provider bodies, keys or pasted text", async () => {
     const request = vi
