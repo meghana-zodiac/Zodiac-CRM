@@ -38,6 +38,8 @@ export async function extractWithFlint(
         provider: { allow_fallbacks: false, max_price: { prompt: 0, completion: 0, request: 0 } },
         temperature: 0,
         max_tokens: 8192,
+        // Flint requires reasoning; lower effort for extraction rather than disabling it.
+        reasoning: { effort: "low", exclude: true },
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: `${LEAD_AI_PROMPT}\n${LEAD_AI_FIELD_GUIDANCE}` },
