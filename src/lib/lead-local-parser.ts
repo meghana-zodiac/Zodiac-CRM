@@ -2,6 +2,7 @@ import type { ExtractedLead, LeadExtraction } from "./lead-ai-parser";
 import { parseLeadPasteDetailed } from "./lead-smart-paste";
 import { parseClientGroups } from "./client-group-paste";
 import { CALL_STATUSES } from "./call-status";
+import { extractLeadProseClauses } from "./lead-prose-clauses";
 
 const aliases: Record<string, keyof ExtractedLead> = {
   company: "company_name",
@@ -155,7 +156,25 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
     fragments.length === 1 && !/\d,\d/.test(raw)
       ? raw.split(/,\s*/).map((v) => v.trim())
       : fragments;
-  const prosePeople: string[] = [];
+  const clauses = extractLeadProseClauses(raw);
+  Object.assign(lead, clauses.values);
+  warnings.push(...clauses.warnings);
+  const prosePeople: string[] = [...clauses.people];
+  for (const city of places) {
+    const escapedCity = city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    for (const country of countries) {
+      const escapedCountry = country.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (
+        new RegExp(
+          `(?:^|[.!?\\n]\\s*)${escapedCity}\\s*,\\s*${escapedCountry}(?=[.!?;\\n]|$)`,
+          "i",
+        ).test(raw)
+      ) {
+        lead.city ??= city;
+        lead.country ??= country;
+      }
+    }
+  }
   // Sentence grammar supplies the association; never treat "operates in" as a city.
   const identities = [
     ...raw.matchAll(
@@ -283,6 +302,9 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   const allEmails = emails(raw);
   const alternateEmail =
     /(?:email\s*2|alt(?:ernate)?\s*(?:e?mail)?|secondary\s*(?:e?mail)?)\s*:?\s*(?:is\s+)?([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.exec(
+      raw,
+    )?.[1] ??
+    /([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\s+(?:is|as)\s+(?:the\s+)?(?:secondary|alternate|backup)\s+(?:e?mail|email address)\b/i.exec(
       raw,
     )?.[1];
   lead.email = allEmails.find((email) => email.toLowerCase() !== alternateEmail?.toLowerCase());
