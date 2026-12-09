@@ -7,6 +7,47 @@ const kavita =
   "Fwd: re: leadership workshop quote - Kavita Nair / k.nair@crestlinehealth.in / 022-49017723 / Pune / Crestline Healthcare Ltd / needs Q1 batch for ~45 managers / VP - People & Culture / mobile +91 98192-44318 / spoke briefly at webinar / secondary kavita.nair.vp@yahoo.co.in / India / Healthcare & Pharma / tentative value ₹12,75,000 / priority: medium / born 23/11/1982 / alternate number 020-26149980 / follow up after 15th";
 
 describe("local lead extraction", () => {
+  it("maps the reordered indirect paragraph, including secondary email before its label", () => {
+    const text =
+      "Follow up next week—training for 25 managers was discussed at a webinar. neha.hr@example.com is the secondary email. Budget is tentative, around ₹6,75,000. Pune, India. The person we spoke with was Neha Kapoor; her company is BrightPath Solutions Pvt Ltd, in Healthcare & Pharma. Office: 020-40001234. High priority. She was born on 12 September 1985 and heads People & Culture as VP. Primary email neha@example.com. Another number: 022-40005678. Mobile +91 90000-10002.";
+    expect(parseLeadLocally(text).leads[0]).toMatchObject({
+      contact_name: "Neha Kapoor",
+      designation: "VP - People & Culture",
+      company_name: "BrightPath Solutions Pvt Ltd",
+      city: "Pune",
+      country: "India",
+      industry: "Healthcare & Pharma",
+      email: "neha@example.com",
+      email_2: "neha.hr@example.com",
+      age_or_dob: "1985-09-12",
+      estimated_value: "675000",
+      priority: "Hot",
+      phone: "+91 90000-10002",
+      phone_2: "022-40005678",
+      landline: "020-40001234",
+      source: "Event",
+      notes: text,
+    });
+  });
+  it.each([
+    [
+      "Our contact is Arjun Shah. His role is Sales Director. His company is Beacon Labs, in Manufacturing.",
+      "Arjun Shah",
+      "Sales Director",
+    ],
+    [
+      "Her designation is HR Manager. We spoke to Priya Mehta, who manages the account. Her company is Aurora Ltd.",
+      "Priya Mehta",
+      "HR Manager",
+    ],
+    [
+      "She leads Human Resources as Director. Her name is Kavita Nair. The company is Crestline Ltd.",
+      "Kavita Nair",
+      "Director - Human Resources",
+    ],
+  ])("extracts related contact and role clause variations", (text, name, designation) => {
+    expect(parseLeadLocally(text).leads[0]).toMatchObject({ contact_name: name, designation });
+  });
   it("maps the full natural paragraph without using the industry as a city", () => {
     const paragraph =
       "Neha Kapoor is the VP of People & Culture at BrightPath Solutions Pvt Ltd in Pune, India. The company operates in Healthcare & Pharma. We spoke at a webinar about training 25 managers, with a tentative budget of ₹6,75,000. This is a high-priority lead, and we should follow up next week. Her mobile number is +91 90000-10002, the office landline is 020-40001234, and her alternate number is 022-40005678. Her primary email is neha@example.com, and her secondary email is neha.hr@example.com. Her date of birth is 12 September 1985.";
