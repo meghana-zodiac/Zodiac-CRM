@@ -144,8 +144,11 @@ export function parseContractPaste(raw: string): ContractPasteResult {
     if (key === "active") result.values.activity_status = "Active";
     else if (["nonactive", "inactive", "notactive"].includes(key))
       result.values.activity_status = "Non-active";
+    else if (key === "onhold") result.values.activity_status = "On hold";
     else {
-      result.warnings.push(`Status “${status}” is unclear. Select Active or Non-active manually.`);
+      result.warnings.push(
+        `Status “${status}” is unclear. Select Active, Non-active or On hold manually.`,
+      );
       result.unclassified.push(`Client activity status: ${status}`);
     }
   }

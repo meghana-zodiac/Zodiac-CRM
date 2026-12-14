@@ -55,6 +55,7 @@ describe("Contract Status Smart Paste", () => {
     ["NON-ACTIVE", "Non-active"],
     ["Inactive", "Non-active"],
     ["ACTIVE", "Active"],
+    ["On hold", "On hold"],
   ])("recognises status %s without matching active inside non-active", (source, expected) => {
     expect(parseContractPaste(`Active / Non-active: ${source}`).values.activity_status).toBe(
       expected,
@@ -65,7 +66,7 @@ describe("Contract Status Smart Paste", () => {
     const result = parseContractPaste("Status: Closed\nRemarks: Agreement signed digitally");
     expect(result.values.activity_status).toBeUndefined();
     expect(result.values.notes).toBe("Agreement signed digitally");
-    expect(result.warnings.join(" ")).toContain("Select Active or Non-active");
+    expect(result.warnings.join(" ")).toContain("Select Active, Non-active or On hold");
     expect(result.values.mandate_received_date).toBeUndefined();
   });
 

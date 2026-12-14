@@ -3,12 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   result: { data: null as unknown, error: null as { message: string } | null },
   predicates: [] as unknown[][],
+  payload: null as unknown,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
-      update: () => ({
+      update: (payload: unknown) => ({
         eq: (key: string, value: string) => {
+          mock.payload = payload;
           mock.predicates.push([key, value]);
           return {
             eq: (key: string, value: string) => {
@@ -25,6 +27,7 @@ import {
   commercialTerms,
   contractMatchesStatus,
   saveClientContract,
+  saveClientActivityStatus,
   type ClientContract,
 } from "./client-contracts";
 
@@ -73,4 +76,46 @@ describe("Client contract behavior", () => {
       ["updated_at", "2026-11-18T07:00:00Z"],
     ]);
   });
+});
+
+it("updates only the chosen status with concurrent-edit protection", async () => {
+  mock.predicates = [];
+  mock.result = {
+    data: { id: "contract-1", activity_status: "On hold", recruiter: "Preeti" },
+    error: null,
+  };
+  const contract = {
+    id: "contract-1",
+    account_id: "account-1",
+    updated_at: "original-version",
+    recruiter: "Preeti",
+    terms: "existing agreement",
+  } as ClientContract;
+  const saved = await saveClientActivityStatus(contract, "account-1", "Edward D", "On hold");
+  expect(mock.payload).toEqual({ activity_status: "On hold" });
+  expect(mock.predicates).toEqual([
+    ["id", "contract-1"],
+    ["updated_at", "original-version"],
+  ]);
+  expect(saved.recruiter).toBe("Preeti");
+  expect(contract.terms).toBe("existing agreement");
+});
+it("filters On hold separately and keeps unset clients in All", () => {
+  expect(contractMatchesStatus({ activity_status: "On hold" } as ClientContract, "On hold")).toBe(
+    true,
+  );
+  expect(contractMatchesStatus({ activity_status: "Active" } as ClientContract, "On hold")).toBe(
+    false,
+  );
+  expect(contractMatchesStatus(undefined, "On hold")).toBe(false);
+});
+it("rejects status changes for a mismatched client", () => {
+  expect(() =>
+    saveClientActivityStatus(
+      { account_id: "other" } as ClientContract,
+      "account-1",
+      "Edward D",
+      "Active",
+    ),
+  ).toThrow("another client");
 });
