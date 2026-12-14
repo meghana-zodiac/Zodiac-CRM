@@ -13,15 +13,8 @@ import { type Account, type Contact, formatDateOnly } from "@/lib/crm";
 import { contractHistoryQuery, type ClientContract } from "@/lib/client-contracts";
 import { CONTRACT_FIELD_LABELS } from "@/lib/contract-smart-paste";
 
-export function ClientActivityStatus({ status }: { status?: string | null | undefined }) {
-  return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${status === "Active" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground"}`}
-    >
-      {status ?? "Status not set"}
-    </span>
-  );
-}
+export { ClientActivityStatus } from "./client-activity-status";
+import { ClientActivityStatus } from "./client-activity-status";
 
 function Detail({
   label,
@@ -75,7 +68,12 @@ export function ClientDetails({
     >
       <h2 className="pr-6 text-lg font-semibold">{account.name}</h2>
       <div className="mt-2">
-        <ClientActivityStatus status={contract?.activity_status} />
+        <ClientActivityStatus
+          status={contract?.activity_status}
+          account={account}
+          contract={contract}
+          canEdit={Boolean(canEdit)}
+        />
       </div>
       {canEdit && (
         <Button className="mt-4" onClick={() => setAddingUpdate(true)}>

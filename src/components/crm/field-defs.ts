@@ -1,3 +1,4 @@
+import { CLIENT_ACTIVITY_STATUSES } from "@/lib/client-activity-status";
 import { AGREEMENT_FIELDS } from "@/lib/agreement-details";
 import { CALL_STATUSES } from "@/lib/call-status";
 import type { FieldDef } from "./record-dialog";
@@ -192,7 +193,7 @@ export const clientCreationFields: FieldDef[] = [
     label: "Client activity status",
     moreDetails: true,
     type: "select",
-    options: opts(["Active", "Non-active"]),
+    options: opts(CLIENT_ACTIVITY_STATUSES),
   },
   { name: "contract.recruiter", label: "Assigned recruiter" },
   ...AGREEMENT_FIELDS.map((field): FieldDef => ({

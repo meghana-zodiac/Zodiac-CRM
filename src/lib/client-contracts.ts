@@ -1,11 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { isClientActivityStatus, type ClientActivityStatusValue } from "./client-activity-status";
 export { commercialTerms } from "./contract-terms";
 
 export type ClientContract = Tables<"client_contracts">;
 export type ClientContractHistory = Tables<"client_contract_history">;
-export type ClientStatusFilter = "all" | "Active" | "Non-active";
+export type ClientStatusFilter = "all" | ClientActivityStatusValue;
 
 export const clientContractsQuery = () =>
   queryOptions({
@@ -79,4 +80,17 @@ export async function saveClientContract(
       "This contract changed while you were editing. Close the editor, reload the details and try again.",
     );
   return data;
+}
+
+/** Change only status, preserving agreement fields and the existing concurrent-edit guard. */
+export function saveClientActivityStatus(
+  contract: ClientContract | undefined,
+  accountId: string,
+  owner: string,
+  status: ClientActivityStatusValue,
+) {
+  if (!isClientActivityStatus(status)) throw new Error("Choose a valid client activity status.");
+  if (contract && contract.account_id !== accountId)
+    throw new Error("The status belongs to another client.");
+  return saveClientContract(contract, accountId, owner, { activity_status: status });
 }
