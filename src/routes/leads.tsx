@@ -1,4 +1,8 @@
-import { LEAD_FOLLOW_UP_FIELDS, leadFollowUpValues } from "@/lib/lead-follow-up";
+import {
+  LEAD_FOLLOW_UP_FIELDS,
+  leadFollowUpValues,
+  findPendingLeadFollowUp,
+} from "@/lib/lead-follow-up";
 import { CALL_STATUSES, CALL_STATUS_STYLE, isCallStatus, type CallStatus } from "@/lib/call-status";
 import { ConvertLeadButton } from "@/components/crm/convert-lead-button";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
@@ -40,6 +44,7 @@ import {
   formatDateOnly,
   updateRecord,
   type ActivityType,
+  type Activity,
   type Lead,
 } from "@/lib/crm";
 import { syncCeipalLeadContacts, syncCeipalLeads } from "@/lib/ceipal.functions";
@@ -377,6 +382,7 @@ function LeadsPage() {
   });
   const [importOpen, setImportOpen] = useState(false);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [activityEditing, setActivityEditing] = useState<Activity | null>(null);
   const [activityType, setActivityType] = useState<ActivityType>("Task");
   const [activityTitle, setActivityTitle] = useState("Follow up");
   const [activityLead, setActivityLead] = useState<Lead | null>(null);
@@ -386,14 +392,15 @@ function LeadsPage() {
     [hideActivityType, activityType],
   );
   const activityDraft = useMemo(
-    () => ({
-      title: activityTitle,
-      activity_type: activityType,
-      status: "Pending",
-      owner_name: activityLead?.owner_name ?? null,
-      related_to_type: "Corporate Lead",
-    }),
-    [activityTitle, activityType, activityLead],
+    () =>
+      activityEditing ?? {
+        title: activityTitle,
+        activity_type: activityType,
+        status: "Pending",
+        owner_name: activityLead?.owner_name ?? null,
+        related_to_type: "Corporate Lead",
+      },
+    [activityEditing, activityTitle, activityType, activityLead],
   );
 
   const activeLeadsQuery = tab === "ceipal" ? ceipalLeads : uploadedLeads;
@@ -429,7 +436,12 @@ function LeadsPage() {
   ].sort((a, b) => a[1].localeCompare(b[1]));
   const callStatusUpdate = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: CallStatus | null }) => {
-      const { error } = await supabase.from("leads").update({ call_status: status }).eq("id", id);
+      const { error } = await supabase
+        .from("leads")
+        .update({ call_status: status })
+        .eq("id", id)
+        .select("id")
+        .single();
       if (error) throw new Error(error.message);
     },
     onMutate: ({ id, status }) => {
@@ -455,34 +467,16 @@ function LeadsPage() {
         return;
       }
 
-      const pendingTaskCheck = supabase
-        .from("activities")
-        .select("id,title")
-        .eq("related_to_type", "Corporate Lead")
-        .eq("related_to_id", row.id)
-        .eq("activity_type", "Task")
-        .neq("status", "Completed");
-
-      const [, { data: pendingTasks, error }] = await Promise.all([statusUpdate, pendingTaskCheck]);
-
-      if (error) throw new Error(error.message);
-
-      const hasExistingFollowUp = (pendingTasks ?? []).some((task) => {
-        const title = task.title.toLowerCase();
-        return title.startsWith("follow up:") || title.startsWith("call back:");
-      });
-
-      if (hasExistingFollowUp) {
-        toast.info("A pending follow-up task already exists for this lead.");
-        return;
-      }
-
+      const [, existingTask] = await Promise.all([statusUpdate, findPendingLeadFollowUp(row.id)]);
+      setActivityEditing(existingTask);
       setActivityLead({ ...row, call_status: status });
       setActivityType("Task");
       setActivityTitle(
-        status === "Call Back"
-          ? `Call back: ${row.contact_name ?? row.company_name}`
-          : `Follow up: ${row.company_name}`,
+        existingTask
+          ? "Edit follow-up task"
+          : status === "Call Back"
+            ? `Call back: ${row.contact_name ?? row.company_name}`
+            : `Follow up: ${row.company_name}`,
       );
       setHideActivityType(true);
       setActivityDialogOpen(true);
@@ -965,6 +959,7 @@ function LeadsPage() {
               );
               const whatsappNumber = row.phone ?? row.phone_2;
               const openActivity = (type: ActivityType, title: string) => {
+                setActivityEditing(null);
                 setActivityLead(row);
                 setActivityType(type);
                 setActivityTitle(title);
@@ -1061,17 +1056,19 @@ function LeadsPage() {
             title={activityTitle}
             description={
               hideActivityType
-                ? "Choose the follow-up date, reminder, priority and notes. The task is already linked to this lead."
+                ? "Choose the date and time, then save. This task is linked to the lead and will appear under Tasks. You will receive a CRM pop-up when it is due, or at the reminder time if set."
                 : undefined
             }
             fields={activityFormFields}
             record={activityDraft}
             fixedValues={
-              activityLead
+              activityLead && !activityEditing
                 ? {
                     related_to_type: "Corporate Lead",
                     related_to_id: activityLead.id,
-                    ...(hideActivityType ? leadFollowUpValues(activityLead) : {}),
+                    ...(hideActivityType && !activityEditing
+                      ? leadFollowUpValues(activityLead)
+                      : {}),
                   }
                 : undefined
             }

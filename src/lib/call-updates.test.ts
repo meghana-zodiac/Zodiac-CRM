@@ -73,6 +73,19 @@ beforeEach(() => {
 });
 
 describe("call updates", () => {
+  it("requires a task date for Follow-up Required before writing anything", async () => {
+    await expect(
+      saveCallUpdates(call, { ...input, outcome: "Follow-up Required" }),
+    ).rejects.toThrow("Choose a follow-up date");
+    expect(database.writes).not.toHaveBeenCalled();
+  });
+  it("rejects an invalid follow-up date before writing anything", async () => {
+    await expect(saveCallUpdates(call, { ...input, followUpAt: "invalid" })).rejects.toThrow(
+      "Choose a valid follow-up date",
+    );
+    expect(database.writes).not.toHaveBeenCalled();
+  });
+
   it("updates the same entry without duplicating logs or inventing call duration", async () => {
     await saveCallUpdates(call, input);
     await saveCallUpdates(call, { ...input, notes: "Revised notes" });

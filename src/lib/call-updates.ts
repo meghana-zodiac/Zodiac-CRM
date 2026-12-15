@@ -48,7 +48,14 @@ export const callUpdatesQuery = () =>
   });
 
 export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) {
-  const followUpAt = input.followUpAt ? new Date(input.followUpAt).toISOString() : null;
+  if (input.outcome === "Follow-up Required" && !input.followUpAt.trim()) {
+    throw new Error("Choose a follow-up date and time to create the task.");
+  }
+  const followUpDate = input.followUpAt ? new Date(input.followUpAt) : null;
+  if (followUpDate && Number.isNaN(followUpDate.getTime())) {
+    throw new Error("Choose a valid follow-up date and time.");
+  }
+  const followUpAt = followUpDate?.toISOString() ?? null;
   await call.attempt?.save();
   const [{ data: log, error: logError }, { data: auth, error: authError }] = await Promise.all([
     supabase.from("call_logs").select("*").eq("id", call.id).single(),
