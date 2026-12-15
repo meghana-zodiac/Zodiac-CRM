@@ -32,6 +32,17 @@ beforeEach(() => {
 });
 
 describe("automatic call logs", () => {
+  it("records WhatsApp as a separate channel without claiming a verified connection or duration", async () => {
+    const attempt = createCallLogAttempt("+442079460123", "Android Mobile", "whatsapp");
+    await attempt.save();
+    expect(attempt.channel).toBe("whatsapp");
+    expect(mocks.upsert.mock.calls[0]?.[0]).toMatchObject({
+      call_type: "Call Initiated · WhatsApp · Mobile",
+      phone_number: "+442079460123",
+      duration_seconds: null,
+    });
+  });
+
   it.each(["Android Mobile", "iPhone", "iPad"])(
     "saves a %s attempt without a review form",
     async (ua) => {
