@@ -4,6 +4,7 @@ export type CallLogAttempt = {
   id: string;
   phone: string;
   startedAt: number;
+  leftAppAt?: number;
   device: "Mobile" | "Desktop";
   relatedId?: string;
   relatedType?: string;
@@ -76,7 +77,11 @@ export function installCallLogging(callbacks: {
   let previous: CallLogAttempt | undefined;
   let pending: { attempt: CallLogAttempt; leftApp: boolean } | undefined;
   const markAway = () => {
-    if (pending) pending.leftApp = true;
+    // A focus change alone can be the dialler chooser or a browser menu.
+    if (pending && document.visibilityState === "hidden") {
+      pending.leftApp = true;
+      pending.attempt.leftAppAt ??= Date.now();
+    }
   };
   const reviewOnReturn = () => {
     if (document.visibilityState === "hidden" || !pending?.leftApp) return;
@@ -132,4 +137,15 @@ export function installCallLogging(callbacks: {
     window.removeEventListener("blur", markAway);
     window.removeEventListener("focus", reviewOnReturn);
   };
+}
+
+/** Persist elapsed time even when the user closes the call update form. */
+export async function saveCallReturn(attempt: CallLogAttempt, returnedAt: number) {
+  await attempt.save();
+  const { error } = await supabase.rpc("record_crm_call_return", {
+    p_call_id: attempt.id,
+    p_left_at: new Date(attempt.leftAppAt ?? attempt.startedAt).toISOString(),
+    p_returned_at: new Date(returnedAt).toISOString(),
+  });
+  if (error) throw new Error(error.message);
 }

@@ -1375,6 +1375,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      record_crm_call_return: {
+        Args: { p_call_id: string; p_left_at: string; p_returned_at: string };
+        Returns: undefined;
+      };
       search_crm_records: {
         Args: { p_query: string; p_owner?: string; p_limit?: number };
         Returns: {

@@ -1,3 +1,4 @@
+import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
   LEAD_FOLLOW_UP_FIELDS,
   leadFollowUpValues,
@@ -282,6 +283,10 @@ function InlineLeadCell({
           if (isPhoneLink || !actionHref || !value) return;
           if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
           clickTimerRef.current = setTimeout(() => {
+            if (/^https:\/\/mail\.google\.com\//i.test(actionHref)) {
+              const recipient = new URL(actionHref).searchParams.get("to");
+              if (recipient) notifyCrmEmailOpened(recipient, recordId, "Lead");
+            }
             window.open(actionHref, "_blank", "noopener,noreferrer");
             clickTimerRef.current = null;
           }, 250);

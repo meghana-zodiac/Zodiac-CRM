@@ -73,6 +73,21 @@ beforeEach(() => {
 });
 
 describe("call updates", () => {
+  it("does not lengthen a saved elapsed estimate while call notes are edited later", async () => {
+    database.activities.set("call-1", {
+      id: "call-1",
+      service_details: {
+        elapsed_seconds: 45,
+        duration_type: "estimated_elapsed",
+        call_log_id: "call-1",
+      },
+    });
+    await saveCallUpdates(call, input);
+    expect(database.activities.get("call-1")?.["service_details"]).toMatchObject({
+      elapsed_seconds: 45,
+    });
+  });
+
   it("requires a task date for Follow-up Required before writing anything", async () => {
     await expect(
       saveCallUpdates(call, { ...input, outcome: "Follow-up Required" }),

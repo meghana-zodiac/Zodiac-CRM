@@ -91,9 +91,12 @@ export async function saveCallUpdates(call: ReviewCall, input: CallUpdateInput) 
     follow_up_activity_id: followUpId,
     priority: input.priority,
     updated_by_user_id: auth.user.id,
-    ...(call.returnedAt !== undefined
+    ...(call.returnedAt !== undefined && typeof previous["elapsed_seconds"] !== "number"
       ? {
-          elapsed_seconds: Math.max(0, Math.round((call.returnedAt - call.startedAt) / 1000)),
+          elapsed_seconds: Math.max(
+            0,
+            Math.round((call.returnedAt - (call.attempt?.leftAppAt ?? call.startedAt)) / 1000),
+          ),
           duration_type: "estimated_elapsed",
         }
       : {}),
