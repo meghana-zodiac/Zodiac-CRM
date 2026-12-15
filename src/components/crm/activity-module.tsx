@@ -1,3 +1,4 @@
+import { WhatsAppCallButton } from "./whatsapp-call-button";
 import { telephoneUrl } from "@/lib/phone-links";
 import { TaskDetailsSheet } from "./task-details-sheet";
 import { useLinkedActivity } from "./use-linked-activity";
@@ -528,6 +529,11 @@ export function ActivityModule({
                               Phone: {phone}
                             </a>
                           ))}
+                          <WhatsAppCallButton
+                            phone={taskContact.phones[0]}
+                            recordId={activity.related_to_id ?? undefined}
+                            recordType={activity.related_to_type ?? undefined}
+                          />
                           {taskContact.emails.map((email) => (
                             <a
                               key={`email-${email}`}

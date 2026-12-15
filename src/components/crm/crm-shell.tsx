@@ -291,9 +291,19 @@ export function CrmShell({
     const onSaved = (attempt: CallLogAttempt) => {
       void queryClient.invalidateQueries({ queryKey: ["call-logs"] });
       void queryClient.invalidateQueries({ queryKey: ["performance-auto"] });
-      void logCrmUsageEvent("call_initiated", "Started phone call from CRM", {
-        metadata: { phone_number: attempt.phone, device: attempt.device.toLowerCase() },
-      });
+      void logCrmUsageEvent(
+        "call_initiated",
+        attempt.channel === "whatsapp"
+          ? "Started WhatsApp call from CRM"
+          : "Started phone call from CRM",
+        {
+          metadata: {
+            phone_number: attempt.phone,
+            device: attempt.device.toLowerCase(),
+            channel: attempt.channel ?? "phone",
+          },
+        },
+      );
     };
     const onError = (attempt: CallLogAttempt) => {
       toast.error("Call log could not be auto-saved. Tap Retry to save it.", {

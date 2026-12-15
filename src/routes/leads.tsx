@@ -1,3 +1,4 @@
+import { WhatsAppCallButton } from "@/components/crm/whatsapp-call-button";
 import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
   LEAD_FOLLOW_UP_FIELDS,
@@ -954,6 +955,14 @@ function LeadsPage() {
                 </p>
               </>
             )}
+            desktopActions={(row) => (
+              <WhatsAppCallButton
+                phone={row.phone ?? row.phone_2}
+                recordId={row.id}
+                recordType="Lead"
+                country={row.country}
+              />
+            )}
             mobileActions={(row) => {
               const numbers = [
                 { label: "Phone 1", value: row.phone },
@@ -1007,6 +1016,12 @@ function LeadsPage() {
                         </span>
                       </a>
                     ))}
+                    <WhatsAppCallButton
+                      phone={whatsappNumber}
+                      recordId={row.id}
+                      recordType="Lead"
+                      country={row.country}
+                    />
                     {whatsappNumber ? (
                       <a
                         href={whatsappUrl(whatsappNumber)}

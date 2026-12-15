@@ -1,3 +1,4 @@
+import { WhatsAppCallButton } from "@/components/crm/whatsapp-call-button";
 import { whatsappNumber } from "@/lib/phone-links";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useMemo, useState } from "react";
@@ -340,6 +341,13 @@ function ContactsPage() {
                             />
                           </div>
                         </div>
+                        <div className="px-3 py-2 border-t border-border">
+                          <WhatsAppCallButton
+                            phone={contact.phone ?? contact.phone_2}
+                            recordId={contact.id}
+                            recordType="Client Contact"
+                          />
+                        </div>
                         <div className="grid grid-cols-4 border-t border-border bg-muted/20">
                           <ContactAction
                             href={contact.phone ? `tel:${contact.phone}` : null}
@@ -516,6 +524,13 @@ function ContactsPage() {
                 </SheetHeader>
               </div>
 
+              <div className="px-4 py-3 border-b border-border">
+                <WhatsAppCallButton
+                  phone={openContact.phone ?? openContact.phone_2}
+                  recordId={openContact.id}
+                  recordType="Client Contact"
+                />
+              </div>
               <div className="grid grid-cols-5 border-b border-border bg-background px-2 py-2">
                 <ContactAction
                   href={openContact.phone ? `tel:${openContact.phone}` : null}

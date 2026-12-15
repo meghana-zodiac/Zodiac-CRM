@@ -6,6 +6,7 @@ export type CallLogAttempt = {
   startedAt: number;
   leftAppAt?: number;
   device: "Mobile" | "Desktop";
+  channel?: "phone" | "whatsapp";
   relatedId?: string;
   relatedType?: string;
   save: () => Promise<void>;
@@ -18,11 +19,16 @@ export function callLogForEvent(event: Event) {
   return attempts.get(event);
 }
 
-export function createCallLogAttempt(phone: string, userAgent: string): CallLogAttempt {
+export function createCallLogAttempt(
+  phone: string,
+  userAgent: string,
+  channel: "phone" | "whatsapp" = "phone",
+): CallLogAttempt {
   let saving: Promise<void> | undefined;
   const attempt: CallLogAttempt = {
     id: crypto.randomUUID(),
     phone,
+    channel,
     startedAt: Date.now(),
     device: /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent) ? "Mobile" : "Desktop",
     save: () => {
@@ -56,7 +62,10 @@ export function createCallLogAttempt(phone: string, userAgent: string): CallLogA
         id: attempt.id,
         phone_number: phone,
         rep_name: repName,
-        call_type: `Call Initiated · ${attempt.device}`,
+        call_type:
+          channel === "whatsapp"
+            ? `Call Initiated · WhatsApp · ${attempt.device}`
+            : `Call Initiated · ${attempt.device}`,
         duration_seconds: null,
         created_at: new Date(attempt.startedAt).toISOString(),
       },
@@ -97,18 +106,26 @@ export function installCallLogging(callbacks: {
     if (event.button !== 0) return;
     const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
     const href = anchor?.getAttribute("href") ?? "";
-    if (!/^tel:/i.test(href)) return;
+    const channel =
+      anchor?.getAttribute("data-crm-call-channel") === "whatsapp" ? "whatsapp" : "phone";
+    if (channel === "phone" && !/^tel:/i.test(href)) return;
+    if (channel === "whatsapp" && !/^https:\/\/wa\.me\/[1-9]\d{6,14}$/.test(href)) return;
     let phone: string;
     try {
-      phone = decodeURIComponent(href.slice(4).split("?")[0] ?? "").trim();
+      phone =
+        channel === "whatsapp"
+          ? (anchor?.getAttribute("data-crm-call-phone") ?? "").trim()
+          : decodeURIComponent(href.slice(4).split("?")[0] ?? "").trim();
     } catch {
       return;
     }
     if (!phone) return;
     const attempt =
-      previous?.phone === phone && Date.now() - previous.startedAt < 2_000
+      previous?.phone === phone &&
+      previous.channel === channel &&
+      Date.now() - previous.startedAt < 2_000
         ? previous
-        : createCallLogAttempt(phone, navigator.userAgent);
+        : createCallLogAttempt(phone, navigator.userAgent, channel);
     attempts.set(event, attempt);
     if (attempt === previous) return;
     previous = attempt;

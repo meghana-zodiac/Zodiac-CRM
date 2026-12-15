@@ -122,8 +122,8 @@ export function CallLogsPanel() {
         </Button>
       </header>
       <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
-        Approximate time is saved automatically when you return from the dialler. It includes
-        ringing and time outside the CRM, so it is not verified talk time.
+        Approximate time is saved automatically when you return from the dialler or WhatsApp. It
+        includes ringing and time outside the CRM, so it is not verified talk time.
       </p>
       <nav
         aria-label="Filter call logs by CRM user"
