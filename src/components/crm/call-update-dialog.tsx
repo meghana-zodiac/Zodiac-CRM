@@ -1,7 +1,7 @@
 import { CALL_STATUSES, CALL_STATUS_STYLE, isCallStatus } from "@/lib/call-status";
 import { readCallDrafts, writeCallDraft, removeCallDraft } from "@/lib/call-drafts";
 import { supabase } from "@/integrations/supabase/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ function localDateTime(iso: string) {
 
 export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const followUpInput = useRef<HTMLInputElement>(null);
   const [outcome, setOutcome] = useState(() => detailText(call.activity, "outcome") || "");
   const [isFollowUp, setIsFollowUp] = useState(
     () => callDetails(call.activity?.service_details ?? null)["is_follow_up"] === true,
@@ -188,7 +189,12 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
                 id="call-update-outcome"
                 className={`${inputClass} ${isCallStatus(outcome) ? CALL_STATUS_STYLE[outcome].pill : ""}`}
                 value={outcome}
-                onChange={(event) => setOutcome(event.target.value)}
+                onChange={(event) => {
+                  setOutcome(event.target.value);
+                  if (event.target.value === "Follow-up Required") {
+                    requestAnimationFrame(() => followUpInput.current?.focus());
+                  }
+                }}
               >
                 <option value="">Select status</option>
                 {outcome && !isCallStatus(outcome) ? (
@@ -239,16 +245,32 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
                 </select>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="call-update-followup">Follow-up date and time (optional)</Label>
+            <div
+              className={
+                outcome === "Follow-up Required"
+                  ? "space-y-2 rounded-lg border border-amber-300 bg-amber-50/50 p-3"
+                  : "space-y-1.5"
+              }
+            >
+              {outcome === "Follow-up Required" && (
+                <p className="font-medium text-sm">Follow-up task</p>
+              )}
+              <Label htmlFor="call-update-followup">
+                Follow-up date and time
+                {outcome === "Follow-up Required" ? " (required)" : " (optional)"}
+              </Label>
               <Input
                 id="call-update-followup"
+                ref={followUpInput}
+                required={outcome === "Follow-up Required"}
                 type="datetime-local"
                 value={followUpAt}
                 onChange={(event) => setFollowUpAt(event.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Clearing this date keeps any existing task. Manage saved tasks from Tasks.
+                {outcome === "Follow-up Required"
+                  ? "Saving creates a linked task under Tasks, with these notes and priority. The CRM will show a reminder pop-up when it is due."
+                  : "Clearing this date keeps any existing task. Manage saved tasks from Tasks."}
               </p>
             </div>
           </fieldset>
@@ -265,7 +287,7 @@ export function CallUpdateDialog({ call, onClose }: { call: ReviewCall; onClose:
               Discard draft
             </Button>
             <Button type="submit" disabled={save.isPending || !draftReady}>
-              {save.isPending ? "Saving…" : "Save updates"}
+              {save.isPending ? "Saving…" : followUpAt ? "Save updates & task" : "Save updates"}
             </Button>
           </DialogFooter>
         </form>
