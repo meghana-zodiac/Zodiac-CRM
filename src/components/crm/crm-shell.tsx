@@ -1,3 +1,5 @@
+import { EmailSentConfirmation } from "./email-sent-confirmation";
+import { saveCallReturn } from "@/lib/call-logging";
 import { CallDraftRecovery } from "./call-draft-recovery";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -288,6 +290,7 @@ export function CrmShell({
     document.addEventListener("click", trackCommunication, true);
     const onSaved = (attempt: CallLogAttempt) => {
       void queryClient.invalidateQueries({ queryKey: ["call-logs"] });
+      void queryClient.invalidateQueries({ queryKey: ["performance-auto"] });
       void logCrmUsageEvent("call_initiated", "Started phone call from CRM", {
         metadata: { phone_number: attempt.phone, device: attempt.device.toLowerCase() },
       });
@@ -312,14 +315,34 @@ export function CrmShell({
     const stopCallLogging = installCallLogging({
       onSaved,
       onError,
-      onReturn: (attempt, returnedAt) =>
+      onReturn: async (attempt, returnedAt) => {
+        try {
+          await saveCallReturn(attempt, returnedAt);
+          void queryClient.invalidateQueries({ queryKey: ["call-log-updates"] });
+        } catch {
+          toast.error("Call time could not be saved. Tap Retry to save the estimate.", {
+            duration: Infinity,
+            action: {
+              label: "Retry",
+              onClick: () => {
+                void saveCallReturn(attempt, returnedAt).then(
+                  () => {
+                    void queryClient.invalidateQueries({ queryKey: ["call-log-updates"] });
+                  },
+                  () => toast.error("Could not save call time. Please try again."),
+                );
+              },
+            },
+          });
+        }
         setReviewCall({
           id: attempt.id,
           phone: attempt.phone,
           startedAt: attempt.startedAt,
           returnedAt,
           attempt,
-        }),
+        });
+      },
     });
     return () => {
       document.removeEventListener("click", trackCommunication, true);
@@ -540,6 +563,7 @@ export function CrmShell({
         </button>
       </nav>
 
+      <EmailSentConfirmation />
       {reviewCall ? (
         <CallUpdateDialog
           key={reviewCall.id}

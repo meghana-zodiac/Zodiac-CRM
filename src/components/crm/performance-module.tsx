@@ -465,6 +465,10 @@ export function DailyPerformanceModule() {
           );
         })}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Calls connected counts CRM-started calls; whether someone answered is not verified.
+        Confirmed email sends count once per company per day under Proposals shared.
+      </p>
       {!singleDay && !period.error && (
         <p className="text-xs text-muted-foreground">
           Totals include recorded figures only. Targets are summed only for days where they were
@@ -966,8 +970,9 @@ export function TeamPerformanceModule() {
           </div>
         )}
         <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          CRM counts fill unrecorded achievements. Saved daily figures take priority. Calendar
-          meetings count only after Held confirmation.
+          CRM-started calls count under Calls connected; answer status is not verified. Confirmed
+          email sends count once per company per day under Proposals shared. Saved daily figures
+          take priority. Calendar meetings count only after Held confirmation.
         </p>
       </section>
       <details className={panel}>
