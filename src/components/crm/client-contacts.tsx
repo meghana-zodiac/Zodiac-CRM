@@ -1,3 +1,4 @@
+import { LinkedInLink } from "./linkedin-link";
 import { useMemo, useState } from "react";
 import type { Account, Contact } from "@/lib/crm";
 import type { ClientContract } from "@/lib/client-contracts";
@@ -141,6 +142,11 @@ export function ClientContacts({
               ))}
             {c.landline && <Phone value={c.landline} board />}
           </div>
+          {c.linkedin_url && (
+            <div>
+              <LinkedInLink value={c.linkedin_url} />
+            </div>
+          )}
           {[
             ...new Set(
               [c.email, ...(c.email_addresses ?? [])].filter((v): v is string => Boolean(v)),

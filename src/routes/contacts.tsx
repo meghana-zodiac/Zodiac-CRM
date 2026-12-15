@@ -1,3 +1,4 @@
+import { LinkedInLink } from "@/components/crm/linkedin-link";
 import { whatsappNumber } from "@/lib/phone-links";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useMemo, useState } from "react";
@@ -125,6 +126,7 @@ function ContactsPage() {
         contact.email,
         contact.phone,
         contact.phone_2,
+        contact.linkedin_url,
         contact.landline,
         contact.accounts?.name,
         contact.title,
@@ -284,6 +286,7 @@ function ContactsPage() {
                         <div>{contact.accounts?.name ?? "No account"}</div>
                         <div>{contact.email ?? "—"}</div>
                         <div>{contact.phone ?? "—"}</div>
+                        {contact.linkedin_url && <LinkedInLink value={contact.linkedin_url} />}
                         <div>Last activity {formatDate(contact.last_activity_date)}</div>
                       </dl>
                       <div
@@ -341,6 +344,11 @@ function ContactsPage() {
                           </div>
                         </div>
 
+                        {contact.linkedin_url && (
+                          <div className="px-3 py-2">
+                            <LinkedInLink value={contact.linkedin_url} />
+                          </div>
+                        )}
                         <div className="grid grid-cols-4 border-t border-border bg-muted/20">
                           <ContactAction
                             href={contact.phone ? `tel:${contact.phone}` : null}
@@ -389,6 +397,7 @@ function ContactsPage() {
                           <th className="px-3 py-2.5">Account name</th>
                           <th className="px-3 py-2.5">Email</th>
                           <th className="px-3 py-2.5">Phone</th>
+                          <th className="px-3 py-2.5">LinkedIn URL</th>
                           <th className="px-3 py-2.5">Owner</th>
                           <th className="px-3 py-2.5">Last activity</th>
                           <th className="px-3 py-2.5">Contact</th>
@@ -434,6 +443,9 @@ function ContactsPage() {
                             </td>
                             <td className="px-3 py-2.5 text-muted-foreground">
                               {contact.phone ?? "—"}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <LinkedInLink value={contact.linkedin_url} />
                             </td>
                             <td className="px-3 py-2.5 text-muted-foreground">
                               {contact.owner_name ?? "—"}
@@ -603,6 +615,12 @@ function ContactsPage() {
                       />
                     </section>
 
+                    {openContact.linkedin_url && (
+                      <div className="rounded-lg border border-border p-3">
+                        <p className="text-xs text-muted-foreground">LinkedIn URL</p>
+                        <LinkedInLink value={openContact.linkedin_url} />
+                      </div>
+                    )}
                     <Button className="w-full" onClick={() => openEdit(openContact)}>
                       <Pencil className="size-4" /> Edit contact
                     </Button>

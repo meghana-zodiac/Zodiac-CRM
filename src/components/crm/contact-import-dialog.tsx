@@ -1,3 +1,4 @@
+import { linkedinUrl } from "@/lib/linkedin-url";
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
@@ -24,6 +25,7 @@ type ContactField =
   | "account_name"
   | "title"
   | "department"
+  | "linkedin_url"
   | "email"
   | "phone"
   | "phone_2"
@@ -39,6 +41,7 @@ type ImportRow = {
   title: string | null;
   department: string | null;
   email: string | null;
+  linkedin_url: string | null;
   phone: string | null;
   phone_2: string | null;
   landline: string | null;
@@ -49,6 +52,13 @@ type ImportRow = {
 };
 
 const aliases: Record<ContactField, string[]> = {
+  linkedin_url: [
+    "linkedin url",
+    "linkedin",
+    "linkedin profile",
+    "linkedin profile url",
+    "contact linkedin url",
+  ],
   full_name: ["full name", "contact name", "name", "client contact"],
   first_name: ["first name", "firstname", "given name"],
   last_name: ["last name", "lastname", "surname", "family name"],
@@ -140,6 +150,9 @@ function parseWorkbook(buffer: ArrayBuffer, accounts: Account[]): ImportRow[] {
         .map(([header, value]) => [header.trim(), clean(value)]),
     );
     const errors = [
+      valueFor(row, "linkedin_url") && !linkedinUrl(valueFor(row, "linkedin_url"))
+        ? "Invalid LinkedIn URL"
+        : "",
       !lastName ? "Contact name is required" : "",
       accountName && !accountId ? `Company “${accountName}” was not found` : "",
     ].filter(Boolean);
@@ -152,6 +165,7 @@ function parseWorkbook(buffer: ArrayBuffer, accounts: Account[]): ImportRow[] {
       title: nullable(valueFor(row, "title")),
       department: nullable(valueFor(row, "department")),
       email: nullable(valueFor(row, "email")),
+      linkedin_url: linkedinUrl(valueFor(row, "linkedin_url")),
       phone: nullable(valueFor(row, "phone")),
       phone_2: nullable(valueFor(row, "phone_2")),
       landline: nullable(valueFor(row, "landline")),
@@ -226,6 +240,7 @@ export function ContactImportDialog({
         "Landline",
         "Owner Name",
         "Last Activity Date",
+        "LinkedIn URL",
       ],
       [
         "Ananya Sharma",
@@ -238,6 +253,7 @@ export function ContactImportDialog({
         "022 4000 1001",
         "",
         "2026-08-18",
+        "https://www.linkedin.com/in/example-contact",
       ],
     ]);
     sheet["!cols"] = [
@@ -287,6 +303,7 @@ export function ContactImportDialog({
           title: row.title,
           department: row.department,
           email: row.email,
+          ...(row.linkedin_url ? { linkedin_url: row.linkedin_url } : {}),
           phone: row.phone,
           phone_2: row.phone_2,
           landline: row.landline,
@@ -379,6 +396,7 @@ export function ContactImportDialog({
                         "Company",
                         "Designation",
                         "Email",
+                        "LinkedIn URL",
                         "Phone 1",
                         "Phone 2",
                         "Landline",
@@ -401,6 +419,7 @@ export function ContactImportDialog({
                         <td className="px-3 py-2">{row.account_name ?? "—"}</td>
                         <td className="px-3 py-2">{row.title ?? "—"}</td>
                         <td className="px-3 py-2">{row.email ?? "—"}</td>
+                        <td className="px-3 py-2 break-all">{row.linkedin_url ?? "—"}</td>
                         <td className="px-3 py-2">{row.phone ?? "—"}</td>
                         <td className="px-3 py-2">{row.phone_2 ?? "—"}</td>
                         <td className="px-3 py-2">{row.landline ?? "—"}</td>

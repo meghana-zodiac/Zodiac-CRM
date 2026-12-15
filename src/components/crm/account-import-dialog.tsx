@@ -1,3 +1,4 @@
+import { linkedinUrl } from "@/lib/linkedin-url";
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
@@ -30,6 +31,7 @@ type ImportRow = {
   contact_first_name: string | null;
   contact_last_name: string | null;
   contact_email: string | null;
+  contact_linkedin_url: string | null;
   contact_phone: string | null;
   contact_phone_2: string | null;
   contact_landline: string | null;
@@ -42,6 +44,13 @@ type RawRow = Record<string, unknown>;
 type ImportField = Exclude<keyof ImportRow, "rowNumber" | "error">;
 
 const headerAliases: Record<ImportField, string[]> = {
+  contact_linkedin_url: [
+    "contact linkedin url",
+    "linkedin url",
+    "linkedin",
+    "linkedin profile",
+    "linkedin profile url",
+  ],
   name: ["company name", "company", "account name", "client name", "name"],
   client_type: ["client type", "type", "category"],
   industry: ["industry", "sector"],
@@ -120,12 +129,18 @@ function parseWorkbook(buffer: ArrayBuffer): ImportRow[] {
       contact_first_name: nullable(valueFor(row, "contact_first_name")),
       contact_last_name: nullable(valueFor(row, "contact_last_name")),
       contact_email: nullable(valueFor(row, "contact_email")),
+      contact_linkedin_url: linkedinUrl(valueFor(row, "contact_linkedin_url")),
       contact_phone: nullable(valueFor(row, "contact_phone")),
       contact_phone_2: nullable(valueFor(row, "contact_phone_2")),
       contact_landline: nullable(valueFor(row, "contact_landline")),
       contact_title: nullable(valueFor(row, "contact_title")),
       contact_department: nullable(valueFor(row, "contact_department")),
-      error: name ? undefined : "Company Name is required",
+      error: !name
+        ? "Company Name is required"
+        : valueFor(row, "contact_linkedin_url") &&
+            !linkedinUrl(valueFor(row, "contact_linkedin_url"))
+          ? "Invalid LinkedIn URL"
+          : undefined,
     };
   });
 }
@@ -194,6 +209,7 @@ export function AccountImportDialog({
         "Contact Landline",
         "Contact Designation",
         "Contact Department",
+        "Contact LinkedIn URL",
       ],
       [
         "Example Company",
@@ -213,9 +229,10 @@ export function AccountImportDialog({
         "022 4000 1001",
         "Head of L&D",
         "Human Resources",
+        "https://www.linkedin.com/in/example-contact",
       ],
     ]);
-    sheet["!cols"] = Array.from({ length: 17 }, (_, index) => ({
+    sheet["!cols"] = Array.from({ length: 18 }, (_, index) => ({
       wch: index === 0 || index === 3 || index === 11 ? 28 : 20,
     }));
     const workbook = XLSX.utils.book_new();
@@ -327,6 +344,7 @@ export function AccountImportDialog({
           title: row.contact_title,
           department: row.contact_department,
           owner_name: row.owner_name,
+          ...(row.contact_linkedin_url ? { linkedin_url: row.contact_linkedin_url } : {}),
         });
         if (existingContact) contactsUpdated += 1;
         else contactsAdded += 1;
@@ -418,6 +436,7 @@ export function AccountImportDialog({
                         "Phone 2",
                         "Landline",
                         "City",
+                        "LinkedIn URL",
                         "Status",
                       ].map((header) => (
                         <th key={header} className="px-3 py-2">
@@ -438,6 +457,7 @@ export function AccountImportDialog({
                         <td className="px-3 py-2">{row.phone_2 ?? "—"}</td>
                         <td className="px-3 py-2">{row.landline ?? "—"}</td>
                         <td className="px-3 py-2">{row.city ?? "—"}</td>
+                        <td className="px-3 py-2 break-all">{row.contact_linkedin_url ?? "—"}</td>
                         <td
                           className={
                             row.error ? "px-3 py-2 text-red-600" : "px-3 py-2 text-emerald-700"

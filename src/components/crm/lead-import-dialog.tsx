@@ -1,3 +1,4 @@
+import { linkedinUrl } from "@/lib/linkedin-url";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
@@ -29,6 +30,7 @@ type RawRow = Record<string, unknown>;
 type LeadField =
   | "company_name"
   | "contact_name"
+  | "linkedin_url"
   | "email"
   | "email_2"
   | "phone"
@@ -50,6 +52,7 @@ type ImportRow = {
   company_name: string;
   contact_name: string | null;
   email: string | null;
+  linkedin_url: string | null;
   email_2: string | null;
   phone: string | null;
   phone_2: string | null;
@@ -69,6 +72,13 @@ type ImportRow = {
 };
 
 const aliases: Record<LeadField, string[]> = {
+  linkedin_url: [
+    "linkedin url",
+    "linkedin",
+    "linkedin profile",
+    "linkedin profile url",
+    "contact linkedin url",
+  ],
   priority: ["priority", "lead priority"],
   company_name: [
     "company",
@@ -321,6 +331,9 @@ export function parseLeadWorkbook(buffer: ArrayBuffer, ownerNames: string[]): Im
     const status = statusRaw ? enumValue(statusRaw, LEAD_STATUSES) : "New";
     const sourceValue = normalizeLeadSource(sourceRaw) ?? nullable(sourceRaw);
     const errors = [
+      valueFor(row, "linkedin_url") && !linkedinUrl(valueFor(row, "linkedin_url"))
+        ? "Invalid LinkedIn URL"
+        : "",
       !companyName ? "Company name is required" : "",
       priorityRaw && !priority ? `Unknown priority: ${priorityRaw}` : "",
       statusRaw && !status ? `Unknown status: ${statusRaw}` : "",
@@ -337,6 +350,7 @@ export function parseLeadWorkbook(buffer: ArrayBuffer, ownerNames: string[]): Im
       company_name: companyName,
       contact_name: nullable(valueFor(row, "contact_name")),
       email: nullable(valueFor(row, "email")),
+      linkedin_url: linkedinUrl(valueFor(row, "linkedin_url")),
       email_2: nullable(valueFor(row, "email_2")),
       phone,
       phone_2: phone2,
@@ -458,6 +472,7 @@ export function LeadImportDialog({
         "Estimated Value",
         "Owner",
         "Notes",
+        "LinkedIn URL",
       ],
       [
         "Rahul Menon",
@@ -475,9 +490,10 @@ export function LeadImportDialog({
         "1200000",
         "Nuzhat K",
         "Looking for mid-level technology hiring support.",
+        "https://www.linkedin.com/in/example-contact",
       ],
     ]);
-    sheet["!cols"] = Array.from({ length: 15 }, (_, index) => ({
+    sheet["!cols"] = Array.from({ length: 16 }, (_, index) => ({
       wch: [0, 1, 14].includes(index) ? 36 : 20,
     }));
     const workbook = XLSX.utils.book_new();
@@ -508,6 +524,7 @@ export function LeadImportDialog({
           city: row.city,
           designation: row.designation,
           email: row.email,
+          ...(row.linkedin_url ? { linkedin_url: row.linkedin_url } : {}),
           email_2: row.email_2,
           phone: row.phone,
           phone_2: row.phone_2,
@@ -654,6 +671,7 @@ export function LeadImportDialog({
                         "Phone 1",
                         "Phone 2",
                         "Email ID",
+                        "LinkedIn URL",
                         "Landline",
                         "Date of birth",
                         "Lead source",
@@ -696,6 +714,7 @@ export function LeadImportDialog({
                         <td className="px-3 py-2">{row.phone ?? "—"}</td>
                         <td className="px-3 py-2">{row.phone_2 ?? "—"}</td>
                         <td className="px-3 py-2">{row.email ?? "—"}</td>
+                        <td className="px-3 py-2 break-all">{row.linkedin_url ?? "—"}</td>
                         <td className="px-3 py-2">{row.landline ?? "—"}</td>
                         <td className="px-3 py-2">{formatDateOnly(row.age_or_dob)}</td>
                         <td className="px-3 py-2">{row.source ?? "—"}</td>

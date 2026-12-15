@@ -683,6 +683,7 @@ export type Database = {
       };
       contacts: {
         Row: {
+          linkedin_url: string | null;
           email_addresses: string[];
           account_id: string | null;
           additional_fields: Json;
@@ -700,6 +701,7 @@ export type Database = {
           title: string | null;
         };
         Insert: {
+          linkedin_url?: string | null;
           email_addresses?: string[];
           account_id?: string | null;
           additional_fields?: Json;
@@ -717,6 +719,7 @@ export type Database = {
           title?: string | null;
         };
         Update: {
+          linkedin_url?: string | null;
           email_addresses?: string[];
           account_id?: string | null;
           additional_fields?: Json;
@@ -907,6 +910,7 @@ export type Database = {
       };
       leads: {
         Row: {
+          linkedin_url: string | null;
           performance_imported: boolean;
           converted_account_id: string | null;
           ceipal_contact_synced_at: string | null;
@@ -952,6 +956,7 @@ export type Database = {
           work_experience: string | null;
         };
         Insert: {
+          linkedin_url?: string | null;
           performance_imported?: boolean;
           converted_account_id?: string | null;
           ceipal_contact_synced_at?: string | null;
@@ -998,6 +1003,7 @@ export type Database = {
           work_experience?: string | null;
         };
         Update: {
+          linkedin_url?: string | null;
           performance_imported?: boolean;
           converted_account_id?: string | null;
           ceipal_contact_synced_at?: string | null;

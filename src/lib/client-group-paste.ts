@@ -5,6 +5,7 @@ export type ClientContactDraft = {
   phone: string;
   landline: string;
   emails: string;
+  linkedin_url?: string;
 };
 export type ClientGroupDraft = {
   name: string;

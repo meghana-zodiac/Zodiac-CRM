@@ -27,6 +27,7 @@ export function ClientContactRows({
                 ["title", "Designation / department"],
                 ["phone", "Mobile"],
                 ["landline", "Telephone / board"],
+                ["linkedin_url", "LinkedIn URL"],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="text-xs">
@@ -34,7 +35,7 @@ export function ClientContactRows({
                 <Input
                   className="mt-1"
                   disabled={disabled}
-                  value={row[key]}
+                  value={row[key] ?? ""}
                   onChange={(e) =>
                     onChange(
                       rows.map((r, index) => (index === i ? { ...r, [key]: e.target.value } : r)),

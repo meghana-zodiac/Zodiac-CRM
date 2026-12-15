@@ -1,3 +1,5 @@
+import { LinkedInLink } from "@/components/crm/linkedin-link";
+import { linkedinUrl, validateLinkedInUrl } from "@/lib/linkedin-url";
 import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
   LEAD_FOLLOW_UP_FIELDS,
@@ -151,6 +153,7 @@ type InlineLeadField =
   | "industry"
   | "city"
   | "country"
+  | "linkedin_url"
   | "designation"
   | "phone"
   | "phone_2"
@@ -506,7 +509,10 @@ function LeadsPage() {
       id: string;
       field: InlineLeadField;
       value: string | null;
-    }) => updateRecord("leads", id, { [field]: value }),
+    }) =>
+      updateRecord("leads", id, {
+        [field]: field === "linkedin_url" ? validateLinkedInUrl(value) : value,
+      }),
     onSuccess: async (_, { field }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["leads"] }),
@@ -696,6 +702,21 @@ function LeadsPage() {
         ),
     },
     {
+      header: "LinkedIn URL",
+      width: 220,
+      className: "truncate px-3 py-2.5",
+      inlineEditable: true,
+      render: (row) =>
+        inlineCell(
+          row,
+          "linkedin_url",
+          undefined,
+          false,
+          linkedinUrl(row.linkedin_url) ?? undefined,
+          "Open LinkedIn profile",
+        ),
+    },
+    {
       header: "Date of birth",
       moreDetails: true,
       width: 120,
@@ -776,6 +797,10 @@ function LeadsPage() {
                 render: (row) => row.company_name,
               },
               { header: "Designation", render: (row) => row.designation ?? "—" },
+              {
+                header: "LinkedIn URL",
+                render: (row) => <LinkedInLink value={row.linkedin_url} />,
+              },
               {
                 header: "Location",
                 groupedHidden: true,
@@ -920,6 +945,7 @@ function LeadsPage() {
               row.contact_name,
               row.email,
               row.email_2,
+              row.linkedin_url,
               row.phone,
               row.phone_2,
               row.landline,
