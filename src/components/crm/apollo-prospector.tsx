@@ -1,3 +1,4 @@
+import { linkedinUrl } from "@/lib/linkedin-url";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -71,6 +72,7 @@ export function ApolloProspector({ target }: { target: Target }) {
           source: "Apollo.io",
           status: "New",
           owner_name: owner,
+          linkedin_url: linkedinUrl(prospect.linkedinUrl),
           notes: prospect.linkedinUrl ? `LinkedIn: ${prospect.linkedinUrl}` : null,
         });
         await queryClient.invalidateQueries({ queryKey: ["leads"] });

@@ -1,3 +1,4 @@
+import { validateLinkedInUrl } from "./linkedin-url";
 import { agreementDraft, mergeAgreementDetails } from "./agreement-details";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTRACT_FIELD_LABELS } from "./contract-smart-paste";
@@ -70,6 +71,7 @@ export async function createClientGroup(
         first_name: names.length > 1 ? names.slice(0, -1).join(" ") : null,
         last_name: names.at(-1),
         title: c.title.trim() || null,
+        ...(c.linkedin_url?.trim() ? { linkedin_url: validateLinkedInUrl(c.linkedin_url) } : {}),
         phone: c.phone.trim() || null,
         landline: c.landline.trim() || null,
         email: emailList[0] || null,

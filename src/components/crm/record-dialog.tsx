@@ -1,3 +1,4 @@
+import { validateLinkedInUrl } from "@/lib/linkedin-url";
 import { useServerFn } from "@tanstack/react-start";
 import { parseLeadLocally } from "@/lib/lead-local-parser";
 import { extractLeadDetails } from "@/lib/lead-ai-parser.functions";
@@ -598,6 +599,8 @@ export function RecordDialog({
         }
         if ((table === "accounts" || table === "contacts") && field.name === "email_addresses")
           writePath(payload, field.name, extractEmails(raw));
+        else if (field.name === "linkedin_url")
+          writePath(payload, field.name, validateLinkedInUrl(raw));
         else if (field.type === "number") writePath(payload, field.name, Number(raw));
         else if (field.type === "datetime")
           writePath(payload, field.name, new Date(raw).toISOString());

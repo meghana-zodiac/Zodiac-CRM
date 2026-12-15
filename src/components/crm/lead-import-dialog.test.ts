@@ -78,3 +78,30 @@ describe("Bulk leads from any source", () => {
     expect(rows[1]?.error).not.toContain("source");
   });
 });
+
+describe("LinkedIn URL import", () => {
+  it("imports the dedicated column without requiring a profile on other rows", () => {
+    const rows = parseLeadWorkbook(
+      workbook([
+        ["Company Name", "Contact Name", "LinkedIn URL"],
+        ["Aurora", "Priya", "www.linkedin.com/in/priya-hr"],
+        ["Nova", "Rohan", ""],
+      ]),
+      [],
+    );
+    expect(rows[0]?.linkedin_url).toBe("https://www.linkedin.com/in/priya-hr");
+    expect(rows[0]?.error).toBeUndefined();
+    expect(rows[1]?.linkedin_url).toBeNull();
+    expect(rows[1]?.error).toBeUndefined();
+  });
+  it("flags a non-LinkedIn address instead of silently importing it", () => {
+    const [row] = parseLeadWorkbook(
+      workbook([
+        ["Company Name", "LinkedIn URL"],
+        ["Aurora", "https://example.com"],
+      ]),
+      [],
+    );
+    expect(row?.error).toContain("Invalid LinkedIn URL");
+  });
+});
