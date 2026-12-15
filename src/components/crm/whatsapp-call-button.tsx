@@ -6,12 +6,14 @@ export function WhatsAppCallButton({
   recordType,
   country,
   compact = false,
+  onCall,
 }: {
   phone?: string | null;
   recordId?: string | undefined;
   recordType?: string | undefined;
-  country?: string | null;
+  country?: string | null | undefined;
   compact?: boolean;
+  onCall?: () => void;
 }) {
   if (!phone?.trim()) return null;
   const number = whatsappCallNumber(phone, country);
@@ -48,7 +50,10 @@ export function WhatsAppCallButton({
       aria-label={`Call via WhatsApp: ${phone}`}
       title="Call via WhatsApp — tap the voice-call icon in WhatsApp. The CRM records a call attempt; duration is estimated."
       className={className}
-      onClick={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onCall?.();
+      }}
     >
       {content}
     </a>

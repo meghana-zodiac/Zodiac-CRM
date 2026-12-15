@@ -1,4 +1,3 @@
-import { WhatsAppCallButton } from "@/components/crm/whatsapp-call-button";
 import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
   LEAD_FOLLOW_UP_FIELDS,
@@ -215,6 +214,7 @@ function InlineLeadCell({
   actionHref,
   actionLabel,
   recordId,
+  recordCountry,
   onSave,
 }: {
   value: string | null;
@@ -223,6 +223,7 @@ function InlineLeadCell({
   actionHref?: string | undefined;
   actionLabel?: string | undefined;
   recordId?: string;
+  recordCountry?: string | null;
   onSave: (value: string | null) => Promise<void>;
 }) {
   const initialValue = value ?? "";
@@ -273,6 +274,7 @@ function InlineLeadCell({
         href={isPhoneLink ? actionHref : undefined}
         data-call-record-id={isPhoneLink ? recordId : undefined}
         data-call-record-type={isPhoneLink ? "Lead" : undefined}
+        data-call-country={isPhoneLink ? (recordCountry ?? undefined) : undefined}
         className={`block min-h-5 ${actionHref && value ? "cursor-pointer text-primary hover:underline" : "cursor-text"}`}
         title={
           actionHref && value
@@ -526,6 +528,7 @@ function LeadsPage() {
       displayValue={displayValue}
       required={required}
       recordId={row.id}
+      recordCountry={row.country}
       actionHref={actionHref}
       actionLabel={actionLabel}
       onSave={(value) => inlineLeadUpdate.mutateAsync({ id: row.id, field, value })}
@@ -955,14 +958,6 @@ function LeadsPage() {
                 </p>
               </>
             )}
-            desktopActions={(row) => (
-              <WhatsAppCallButton
-                phone={row.phone ?? row.phone_2}
-                recordId={row.id}
-                recordType="Lead"
-                country={row.country}
-              />
-            )}
             mobileActions={(row) => {
               const numbers = [
                 { label: "Phone 1", value: row.phone },
@@ -986,6 +981,7 @@ function LeadsPage() {
                   className="space-y-2"
                   data-call-record-id={row.id}
                   data-call-record-type="Lead"
+                  data-call-country={row.country ?? undefined}
                 >
                   <PrioritySelect
                     value={row.priority}
@@ -1016,12 +1012,7 @@ function LeadsPage() {
                         </span>
                       </a>
                     ))}
-                    <WhatsAppCallButton
-                      phone={whatsappNumber}
-                      recordId={row.id}
-                      recordType="Lead"
-                      country={row.country}
-                    />
+
                     {whatsappNumber ? (
                       <a
                         href={whatsappUrl(whatsappNumber)}

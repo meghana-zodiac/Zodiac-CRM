@@ -1,4 +1,3 @@
-import { WhatsAppCallButton } from "./whatsapp-call-button";
 import { useMemo, useState } from "react";
 import type { Account, Contact } from "@/lib/crm";
 import type { ClientContract } from "@/lib/client-contracts";
@@ -28,7 +27,7 @@ function Phone({ value, board = false }: { value: string; board?: boolean }) {
             >
               {numbers.length === 1 ? value : number.trim()}
             </a>
-            {!board && <WhatsAppCallButton phone={number.trim()} />}
+
             {!board && (
               <a
                 className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border hover:bg-emerald-50"

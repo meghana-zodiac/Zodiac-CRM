@@ -1,5 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
+export type CallChoice = {
+  phone: string;
+  relatedId?: string;
+  relatedType?: string;
+  country?: string;
+};
+
 export type CallLogAttempt = {
   id: string;
   phone: string;
@@ -82,7 +89,13 @@ export function installCallLogging(callbacks: {
   onSaved: (attempt: CallLogAttempt) => void;
   onError: (attempt: CallLogAttempt, error: unknown) => void;
   onReturn?: (attempt: CallLogAttempt, returnedAt: number) => void;
+  onChoose?: (choice: CallChoice) => void;
 }) {
+  let choiceTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancelChoice = () => {
+    clearTimeout(choiceTimer);
+    choiceTimer = undefined;
+  };
   let previous: CallLogAttempt | undefined;
   let pending: { attempt: CallLogAttempt; leftApp: boolean } | undefined;
   const markAway = () => {
@@ -120,6 +133,33 @@ export function installCallLogging(callbacks: {
       return;
     }
     if (!phone) return;
+    const record = anchor?.closest("[data-call-record-id]");
+    const relatedId = record?.getAttribute("data-call-record-id");
+    const relatedType = record?.getAttribute("data-call-record-type");
+    if (
+      channel === "phone" &&
+      anchor?.getAttribute("data-crm-call-direct") !== "true" &&
+      callbacks.onChoose
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      cancelChoice();
+      const country = anchor?.closest("[data-call-country]")?.getAttribute("data-call-country");
+      const choice: CallChoice = {
+        phone,
+        ...(relatedId ? { relatedId } : {}),
+        ...(relatedType ? { relatedType } : {}),
+        ...(country ? { country } : {}),
+      };
+      // Keep double-click editing: a double click cancels this single-click choice.
+      if (event.detail === 0) callbacks.onChoose(choice);
+      else
+        choiceTimer = setTimeout(() => {
+          choiceTimer = undefined;
+          callbacks.onChoose?.(choice);
+        }, 250);
+      return;
+    }
     const attempt =
       previous?.phone === phone &&
       previous.channel === channel &&
@@ -129,9 +169,6 @@ export function installCallLogging(callbacks: {
     attempts.set(event, attempt);
     if (attempt === previous) return;
     previous = attempt;
-    const record = anchor?.closest("[data-call-record-id]");
-    const relatedId = record?.getAttribute("data-call-record-id");
-    const relatedType = record?.getAttribute("data-call-record-type");
     if (relatedId && relatedType) {
       attempt.relatedId = relatedId;
       attempt.relatedType = relatedType;
@@ -145,10 +182,13 @@ export function installCallLogging(callbacks: {
   };
   // Capture runs before React buttons/containers stop click propagation.
   document.addEventListener("click", track, true);
+  document.addEventListener("dblclick", cancelChoice, true);
   document.addEventListener("visibilitychange", visibilityChanged);
   window.addEventListener("blur", markAway);
   window.addEventListener("focus", reviewOnReturn);
   return () => {
+    cancelChoice();
+    document.removeEventListener("dblclick", cancelChoice, true);
     document.removeEventListener("click", track, true);
     document.removeEventListener("visibilitychange", visibilityChanged);
     window.removeEventListener("blur", markAway);

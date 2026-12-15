@@ -40,7 +40,7 @@ let doc: FakeDocument;
 let win: EventTarget;
 let stop: (() => void) | undefined;
 const click = (attrs: Record<string, string>) => {
-  const event = new Event("click");
+  const event = new Event("click", { cancelable: true });
   Object.defineProperties(event, {
     target: { value: new FakeElement(attrs) },
     button: { value: 0 },
@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   stop?.();
   stop = undefined;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -110,5 +111,80 @@ describe("call channel event logging", () => {
     });
     expect(callLogForEvent(phone)?.id).not.toBe(callLogForEvent(wa)?.id);
     await vi.waitFor(() => expect(db.writes).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("phone number call-method choice", () => {
+  it.each(["Android Mobile", "Desktop Chrome"])(
+    "opens the chooser on %s without saving a call",
+    async (ua) => {
+      vi.useFakeTimers();
+      vi.stubGlobal("navigator", { userAgent: ua });
+      const choose = vi.fn();
+      stop = installCallLogging({ onSaved: vi.fn(), onError: vi.fn(), onChoose: choose });
+      const event = click({
+        href: "tel:+442079460123",
+        "data-call-record-id": "lead-one",
+        "data-call-record-type": "Lead",
+        "data-call-country": "UK",
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(callLogForEvent(event)).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(250);
+      expect(choose).toHaveBeenCalledWith({
+        phone: "+442079460123",
+        relatedId: "lead-one",
+        relatedType: "Lead",
+        country: "UK",
+      });
+      expect(db.writes).not.toHaveBeenCalled();
+      // Leaving the chooser without selecting a channel must not create a call.
+      stop?.();
+      stop = undefined;
+      expect(db.writes).not.toHaveBeenCalled();
+    },
+  );
+  it("cancels the single-click choice on double click so inline editing can continue", async () => {
+    vi.useFakeTimers();
+    const choose = vi.fn();
+    stop = installCallLogging({ onSaved: vi.fn(), onError: vi.fn(), onChoose: choose });
+    click({ href: "tel:+442079460123" });
+    click({ href: "tel:+442079460123" });
+    doc.dispatchEvent(new Event("dblclick"));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(choose).not.toHaveBeenCalled();
+    expect(db.writes).not.toHaveBeenCalled();
+  });
+  it("logs the chosen regular call once without reopening the chooser", async () => {
+    const choose = vi.fn();
+    const saved = vi.fn();
+    stop = installCallLogging({ onSaved: saved, onError: vi.fn(), onChoose: choose });
+    const attrs = {
+      href: "tel:+442079460123",
+      "data-crm-call-direct": "true",
+      "data-call-record-id": "lead-one",
+      "data-call-record-type": "Lead",
+    };
+    const event = click(attrs);
+    click(attrs);
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(choose).not.toHaveBeenCalled();
+    expect(db.writes).toHaveBeenCalledTimes(1);
+    expect(callLogForEvent(event)).toMatchObject({ channel: "phone", relatedId: "lead-one" });
+  });
+  it("logs the chosen WhatsApp call without reopening the chooser", async () => {
+    const choose = vi.fn();
+    const saved = vi.fn();
+    stop = installCallLogging({ onSaved: saved, onError: vi.fn(), onChoose: choose });
+    const event = click({
+      href: "https://wa.me/442079460123",
+      "data-crm-call-channel": "whatsapp",
+      "data-crm-call-phone": "+442079460123",
+      "data-call-record-id": "lead-one",
+      "data-call-record-type": "Lead",
+    });
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(choose).not.toHaveBeenCalled();
+    expect(callLogForEvent(event)).toMatchObject({ channel: "whatsapp", relatedId: "lead-one" });
   });
 });
