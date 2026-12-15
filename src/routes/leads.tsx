@@ -613,6 +613,21 @@ function LeadsPage() {
       render: (row) => inlineCell(row, "notes"),
     },
     {
+      header: "LinkedIn URL",
+      width: 220,
+      className: "truncate px-3 py-2.5",
+      inlineEditable: true,
+      render: (row) =>
+        inlineCell(
+          row,
+          "linkedin_url",
+          undefined,
+          false,
+          linkedinUrl(row.linkedin_url) ?? undefined,
+          "Open LinkedIn profile",
+        ),
+    },
+    {
       header: "Current company",
       moreDetails: true,
       width: 200,
@@ -699,21 +714,6 @@ function LeadsPage() {
           false,
           row.email_2 ? gmailComposeUrl(row.email_2) : undefined,
           "Compose email",
-        ),
-    },
-    {
-      header: "LinkedIn URL",
-      width: 220,
-      className: "truncate px-3 py-2.5",
-      inlineEditable: true,
-      render: (row) =>
-        inlineCell(
-          row,
-          "linkedin_url",
-          undefined,
-          false,
-          linkedinUrl(row.linkedin_url) ?? undefined,
-          "Open LinkedIn profile",
         ),
     },
     {
