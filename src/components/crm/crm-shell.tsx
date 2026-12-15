@@ -1,3 +1,5 @@
+import { CallMethodDialog } from "./call-method-dialog";
+import type { CallChoice } from "@/lib/call-logging";
 import { EmailSentConfirmation } from "./email-sent-confirmation";
 import { saveCallReturn } from "@/lib/call-logging";
 import { CallDraftRecovery } from "./call-draft-recovery";
@@ -192,6 +194,7 @@ export function CrmShell({
   const [accessManagementOpen, setAccessManagementOpen] = useState(false);
   const [accountInitials, setAccountInitials] = useState("—");
   const queryClient = useQueryClient();
+  const [callChoice, setCallChoice] = useState<CallChoice | null>(null);
   const [reviewCall, setReviewCall] = useState<ReviewCall | null>(null);
   const accounts = useQuery({
     ...accountsQuery(),
@@ -323,6 +326,7 @@ export function CrmShell({
       });
     };
     const stopCallLogging = installCallLogging({
+      onChoose: setCallChoice,
       onSaved,
       onError,
       onReturn: async (attempt, returnedAt) => {
@@ -573,6 +577,7 @@ export function CrmShell({
         </button>
       </nav>
 
+      {callChoice && <CallMethodDialog choice={callChoice} onClose={() => setCallChoice(null)} />}
       <EmailSentConfirmation />
       {reviewCall ? (
         <CallUpdateDialog
