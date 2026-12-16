@@ -83,6 +83,10 @@ export const Route = createFileRoute("/leads")({
 const CLEAR_CALL_STATUS = "__clear_call_status__";
 const UNASSIGNED_PRIORITY = "__unassigned_priority__";
 
+const leadContactFields = leadFields
+  .filter((field) => !["company_name", "country", "owner_name", "source"].includes(field.name))
+  .map((field) => (field.name === "contact_name" ? { ...field, required: true } : field));
+
 function PrioritySelect({
   value,
   onChange,
@@ -387,6 +391,7 @@ function LeadsPage() {
     retry: 2,
   });
   const [importOpen, setImportOpen] = useState(false);
+  const [contactCompany, setContactCompany] = useState<Lead | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityEditing, setActivityEditing] = useState<Activity | null>(null);
   const [activityType, setActivityType] = useState<ActivityType>("Task");
@@ -792,7 +797,14 @@ function LeadsPage() {
           </TabsList>
           <TabsContent value="contacts">
             <div className="mt-4 space-y-3">
-              <h3 className="text-sm font-semibold">HR contacts</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">HR contacts</h3>
+                {tab === "records" && company.company_name?.trim() ? (
+                  <Button size="sm" variant="outline" onClick={() => setContactCompany(company)}>
+                    Add contact
+                  </Button>
+                ) : null}
+              </div>
               {contacts.map((row) => (
                 <article key={row.id} className="space-y-2 rounded-lg border border-border p-3">
                   <div className="flex items-start justify-between gap-2">
@@ -1017,6 +1029,23 @@ function LeadsPage() {
             onOpenChange={setImportOpen}
             leads={uploadedLeads.data ?? []}
           />
+          {contactCompany ? (
+            <RecordDialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setContactCompany(null);
+              }}
+              table="leads"
+              title="Add contact"
+              description={`Add a contact to ${contactCompany.company_name}.`}
+              fields={leadContactFields}
+              fixedValues={{
+                company_name: contactCompany.company_name,
+                country: contactCompany.country,
+                owner_name: contactCompany.owner_name,
+              }}
+            />
+          ) : null}
           <RecordDialog
             open={activityDialogOpen}
             onOpenChange={setActivityDialogOpen}
