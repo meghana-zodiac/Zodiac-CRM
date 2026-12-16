@@ -8,12 +8,12 @@ import { Plus, RefreshCw, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  COMPANIES_PER_PAGE,
+  CompanyCard,
+  CompanyDirectory,
+  CompanyFilters,
+  CompanyPagination,
+} from "@/components/crm/company-directory";
 import { EmptyState, ModuleHeader, type ViewMode } from "@/components/crm/module-chrome";
 import { RecordDialog } from "@/components/crm/record-dialog";
 import { RowActions } from "@/components/crm/row-actions";
@@ -28,7 +28,6 @@ import {
 } from "@/lib/client-contracts";
 import { syncCeipalClients } from "@/lib/ceipal.functions";
 import { AccountImportDialog } from "@/components/crm/account-import-dialog";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 export const Route = createFileRoute("/accounts")({
   head: () => ({
@@ -80,7 +79,6 @@ function AccountsPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const isMobile = useIsMobile();
   const ceipalSync = useMutation({
     mutationFn: () => runCeipalSync(),
     onSuccess: async ({ synced, source }) => {
@@ -146,9 +144,12 @@ function AccountsPage() {
   useEffect(() => {
     setPage(1);
   }, [owner]);
-  const pageCount = Math.max(1, Math.ceil(rows.length / 25));
+  const pageCount = Math.max(1, Math.ceil(rows.length / COMPANIES_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
-  const visibleRows = rows.slice((currentPage - 1) * 25, currentPage * 25);
+  const visibleRows = rows.slice(
+    (currentPage - 1) * COMPANIES_PER_PAGE,
+    currentPage * COMPANIES_PER_PAGE,
+  );
   // A selected client disappears immediately when the owner, status or search changes.
   const viewing = rows.find((a) => a.id === viewingId) ?? null;
   const editAccount = (a: Account) => {
@@ -221,32 +222,26 @@ function AccountsPage() {
             </label>
           </div>
         </details>
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Client activity status">
-          {(
+        <CompanyFilters
+          label="Client activity status"
+          value={status}
+          options={(
             [
               ["all", "All clients"],
               ["Active", "Active"],
               ["Non-active", "Non-active"],
               ["On hold", "On hold"],
             ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => {
-                setStatus(value);
-                setPage(1);
-              }}
-              className={`min-h-10 rounded-full border px-4 py-2 text-sm ${status === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted-foreground"}`}
-            >
-              {label}{" "}
-              <span className="ml-2 opacity-75">
-                {scoped.filter((a) => contractMatchesStatus(contractMap.get(a.id), value)).length}
-              </span>
-            </button>
-          ))}
-        </div>
+          ).map(([value, label]) => ({
+            value,
+            label,
+            count: scoped.filter((a) => contractMatchesStatus(contractMap.get(a.id), value)).length,
+          }))}
+          onChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }}
+        />
         {contacts.isError && (
           <p role="alert" className="mb-3 text-sm text-destructive">
             Contacts could not load.{" "}
@@ -271,80 +266,60 @@ function AccountsPage() {
         ) : !rows.length ? (
           <EmptyState message="No clients match this view." />
         ) : (
-          <div className={viewing && !isMobile ? "grid min-w-0 gap-4 md:grid-cols-2" : "min-w-0"}>
-            <div
-              className={
-                view === "tile" && !viewing
-                  ? "grid gap-3 md:grid-cols-2 xl:grid-cols-3"
-                  : "space-y-2"
-              }
-            >
-              {visibleRows.map((a) => {
-                const c = contractMap.get(a.id);
-                return (
-                  <article
-                    key={a.id}
-                    className={`rounded-xl border bg-surface shadow-panel ${viewing?.id === a.id ? "border-primary ring-1 ring-primary" : "border-border"}`}
-                  >
-                    <div className="flex items-start gap-2">
-                      <div
-                        className="min-w-0 flex-1 p-4 text-left"
-                        onClick={() => {
-                          setSection("contacts");
-                          setViewingId(a.id);
-                        }}
-                        onDoubleClick={() => editAccount(a)}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <button
-                            type="button"
-                            aria-pressed={viewing?.id === a.id}
-                            className="min-w-0 flex-1 break-words text-left text-sm font-semibold"
-                          >
-                            {a.name}
-                          </button>
-                          <ClientActivityStatus
-                            status={c?.activity_status}
-                            account={a}
-                            contract={c}
-                            canEdit={Boolean(
-                              member &&
-                              (isAdmin ||
-                                ownerMatches(member.display_name, c?.owner_name ?? a.owner_name)),
-                            )}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {c?.source_sector ?? a.industry ?? "Industry not set"}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                          <span>BD owner: {c?.owner_name ?? a.owner_name ?? "Not assigned"}</span>
-                          {c?.recruiter && <span>Recruiter: {c.recruiter}</span>}
-                        </div>
-                      </div>
-                      <div className="pr-2 pt-3">
-                        <RowActions
-                          table="accounts"
-                          id={a.id}
-                          label="Client"
-                          onEdit={() => editAccount(a)}
-                        />
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-            {viewing && !isMobile ? (
-              <div className="sticky top-4 max-h-[80vh] min-w-0 self-start overflow-y-auto">
-                <Button
-                  className="mb-2"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setViewingId(null)}
-                >
-                  Close details
-                </Button>
+          <CompanyDirectory
+            view={view}
+            detailTitle="Client details"
+            detailDescription="Contacts, contract details and updates."
+            onClose={() => setViewingId(null)}
+            cards={visibleRows.map((account) => {
+              const contract = contractMap.get(account.id);
+              return (
+                <CompanyCard
+                  key={account.id}
+                  name={account.name}
+                  selected={viewing?.id === account.id}
+                  onSelect={() => {
+                    setSection("contacts");
+                    setViewingId(account.id);
+                  }}
+                  onEdit={() => editAccount(account)}
+                  badge={
+                    <ClientActivityStatus
+                      status={contract?.activity_status}
+                      account={account}
+                      contract={contract}
+                      canEdit={Boolean(
+                        member &&
+                        (isAdmin ||
+                          ownerMatches(
+                            member.display_name,
+                            contract?.owner_name ?? account.owner_name,
+                          )),
+                      )}
+                    />
+                  }
+                  industry={contract?.source_sector ?? account.industry ?? "Industry not set"}
+                  metadata={
+                    <>
+                      <span>
+                        BD owner: {contract?.owner_name ?? account.owner_name ?? "Not assigned"}
+                      </span>
+                      {contract?.recruiter && <span>Recruiter: {contract.recruiter}</span>}
+                    </>
+                  }
+                  actions={
+                    <RowActions
+                      table="accounts"
+                      id={account.id}
+                      label="Client"
+                      onEdit={() => editAccount(account)}
+                    />
+                  }
+                />
+              );
+            })}
+            details={
+              viewing ? (
                 <ClientDetails
                   key={`${viewing.id}:${section}`}
                   initialSection={section}
@@ -353,71 +328,20 @@ function AccountsPage() {
                   contacts={contacts.data ?? []}
                   onEditAccount={() => editAccount(viewing)}
                 />
-              </div>
-            ) : null}
-          </div>
+              ) : null
+            }
+          />
         )}
       </div>
-      {rows.length > 25 && (
-        <nav
-          aria-label="Client pages"
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3"
-        >
-          <p className="text-sm text-muted-foreground">
-            Showing {(currentPage - 1) * 25 + 1}–{Math.min(currentPage * 25, rows.length)} of{" "}
-            {rows.length} clients
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={currentPage === 1}
-              onClick={() => {
-                setPage(currentPage - 1);
-                setViewingId(null);
-              }}
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={currentPage === pageCount}
-              onClick={() => {
-                setPage(currentPage + 1);
-                setViewingId(null);
-              }}
-            >
-              Next
-            </Button>
-          </div>
-        </nav>
-      )}
-      {isMobile ? (
-        <Sheet
-          open={Boolean(viewing)}
-          onOpenChange={(open) => {
-            if (!open) setViewingId(null);
-          }}
-        >
-          <SheetContent className="w-full overflow-y-auto">
-            <SheetHeader className="mb-3 pr-7">
-              <SheetTitle>Client details</SheetTitle>
-              <SheetDescription>Contacts, contract details and updates.</SheetDescription>
-            </SheetHeader>
-            {viewing ? (
-              <ClientDetails
-                key={`${viewing.id}:${section}`}
-                initialSection={section}
-                account={viewing}
-                contract={contractMap.get(viewing.id)}
-                contacts={contacts.data ?? []}
-                onEditAccount={() => editAccount(viewing)}
-              />
-            ) : null}
-          </SheetContent>
-        </Sheet>
-      ) : null}
+      <CompanyPagination
+        page={currentPage}
+        total={rows.length}
+        label="Clients"
+        onPageChange={(nextPage) => {
+          setPage(nextPage);
+          setViewingId(null);
+        }}
+      />
       <RecordDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
