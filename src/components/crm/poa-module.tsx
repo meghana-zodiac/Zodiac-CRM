@@ -67,14 +67,12 @@ const PERCENTAGES = TARGETS.map((target, index) => ({
 
 const EXTRA_METRICS: Metric[] = [
   { field: "clients_billed", label: "Clients Billed", short: "Clients Billed" },
-  { field: "deals_closed_value", label: "Bookings", short: "Bookings" },
   { field: "recruitment_revenue", label: "Recruitment Revenue", short: "Recruitment" },
   { field: "learning_development_revenue", label: "L&D Revenue", short: "L&D" },
   { field: "other_services_revenue", label: "Other Services Revenue", short: "Other Services" },
 ];
 
 const moneyFields = new Set<DailyNumberField>([
-  "deals_closed_value",
   "recruitment_revenue",
   "learning_development_revenue",
   "other_services_revenue",
@@ -221,7 +219,7 @@ function DailyGrid({
                 colSpan={EXTRA_METRICS.length}
                 className="border border-violet-300 bg-violet-300 px-2 py-2 text-center font-bold text-slate-950"
               >
-                BOOKINGS & REVENUE
+                BILLING & REVENUE
               </th>
               <th
                 rowSpan={2}
@@ -454,9 +452,6 @@ function CagSummaryView({
               <th colSpan={3} className="border border-border bg-violet-700 px-3 py-2">
                 Clients acquired
               </th>
-              <th colSpan={3} className="border border-border bg-fuchsia-700 px-3 py-2">
-                Bookings
-              </th>
               <th rowSpan={2} className="border border-border bg-slate-700 px-3 py-2">
                 Clients billed
               </th>
@@ -480,13 +475,6 @@ function CagSummaryView({
               )}
               {Array.from({ length: 3 }, (_, index) => ["Target", "Actual", "%"][index]).map(
                 (label, index) => (
-                  <th key={`bookings-${index}`} className="border border-border px-3 py-2">
-                    {label}
-                  </th>
-                ),
-              )}
-              {Array.from({ length: 3 }, (_, index) => ["Target", "Actual", "%"][index]).map(
-                (label, index) => (
                   <th key={`revenue-${index}`} className="border border-border px-3 py-2">
                     {label}
                   </th>
@@ -499,8 +487,6 @@ function CagSummaryView({
               const value = drafts[row.id] ?? row;
               const clientsTarget = Number(value.clients_acquired_target);
               const clientsActual = Number(value.clients_acquired_actual);
-              const bookingsTarget = Number(value.bookings_target);
-              const bookingsActual = Number(value.bookings_actual);
               const revenueTarget = Number(value.recruitment_revenue_target);
               const revenueActual = Number(value.recruitment_revenue_actual);
               const edit = (field: keyof CagMonthlySummary, amount: number) =>
@@ -536,20 +522,6 @@ function CagSummaryView({
                     )}
                   >
                     {pct(clientsActual, clientsTarget)}%
-                  </td>
-                  <td className="border border-border px-3 py-2 text-right tabular-nums">
-                    {cell("bookings_target", bookingsTarget, true)}
-                  </td>
-                  <td className="border border-border px-3 py-2 text-right tabular-nums">
-                    {cell("bookings_actual", bookingsActual, true)}
-                  </td>
-                  <td
-                    className={cn(
-                      "border border-border px-3 py-2 text-right font-semibold",
-                      percentClass(bookingsActual, bookingsTarget),
-                    )}
-                  >
-                    {pct(bookingsActual, bookingsTarget)}%
                   </td>
                   <td className="border border-border px-3 py-2 text-right tabular-nums">
                     {cell("clients_billed_actual", Number(value.clients_billed_actual))}
@@ -654,7 +626,6 @@ function TargetEditor({
   const fields: { key: keyof KraTargetInput; label: string; money?: boolean }[] = [
     { key: "acquired_clients_target", label: "Clients acquired target" },
     { key: "target_clients_billed", label: "Clients billed target" },
-    { key: "target_bookings", label: "Bookings target", money: true },
     { key: "target_recruitment_revenue", label: "Recruitment revenue target", money: true },
     { key: "target_learning_development_revenue", label: "L&D revenue target", money: true },
     { key: "target_other_services_revenue", label: "Other services revenue target", money: true },
@@ -846,12 +817,6 @@ export function PoaModule() {
       actual: actual.clients_billed,
     },
     {
-      label: "Bookings",
-      target: Number(memberTarget?.target_bookings ?? 0),
-      actual: actual.deals_closed_value,
-      money: true,
-    },
-    {
       label: "Recruitment revenue",
       target: Number(memberTarget?.target_recruitment_revenue ?? 0),
       actual: actual.recruitment_revenue,
@@ -890,12 +855,6 @@ export function PoaModule() {
       label: "Clients acquired",
       target: ytdTargets.reduce((sum, row) => sum + Number(row.acquired_clients_target), 0),
       actual: ytd.clients_onboarded,
-    },
-    {
-      label: "Bookings",
-      target: ytdTargets.reduce((sum, row) => sum + Number(row.target_bookings), 0),
-      actual: ytd.deals_closed_value,
-      money: true,
     },
     {
       label: "Total revenue",

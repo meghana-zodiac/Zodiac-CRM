@@ -45,22 +45,19 @@ export const DAILY_ACTUALS = [
   ["f2f_meetings", "In-person meetings held"],
   ["clients_onboarded", "Clients onboarded"],
 ] as const;
-export const MONTHLY_FIELDS = [
+export const MONTHLY_EDITOR_FIELDS = [
   ["clients_acquired_target", "Client acquisition target"],
   ["clients_acquired_actual", "Clients acquired"],
-  ["bookings_target", "Bookings target (₹)"],
-  ["bookings_actual", "Bookings (₹)"],
   ["clients_billed_actual", "Clients billed"],
   ["recruitment_revenue_target", "Revenue target (₹)"],
   ["recruitment_revenue_actual", "Recruitment revenue received (₹)"],
   ["other_services_revenue_actual", "Other services revenue received (₹)"],
   ["total_revenue_actual", "Total revenue received (₹)"],
 ] as const;
-export const MONTHLY_EDITOR_FIELDS = MONTHLY_FIELDS.filter(
-  ([field]) => field !== "bookings_target" && field !== "bookings_actual",
-);
 export type DailyField = (typeof DAILY_TARGETS)[number][0] | (typeof DAILY_ACTUALS)[number][0];
-export type MonthlyField = (typeof MONTHLY_FIELDS)[number][0];
+const archivedMonthlyFields = ["bookings_target", "bookings_actual"] as const;
+export type MonthlyField =
+  (typeof MONTHLY_EDITOR_FIELDS)[number][0] | (typeof archivedMonthlyFields)[number];
 export type NumericDraft = Record<string, number | "">;
 export function sourceMeta(row: { source_meta?: Json } | undefined): SourceMeta {
   const m = row?.source_meta;
@@ -235,7 +232,7 @@ function checkedDraft(draft: NumericDraft) {
       throw new Error("Enter valid non-negative figures.");
     if (
       !field.includes("revenue") &&
-      !field.includes("bookings") &&
+      !archivedMonthlyFields.some((name) => name === field) &&
       value !== "" &&
       !Number.isInteger(value)
     )
@@ -316,7 +313,8 @@ export async function savePerformanceMonthly(
 ) {
   checkedDraft(draft);
   const fields = new Set(
-    sourceMeta(existing).fields ?? (existing ? MONTHLY_FIELDS.map(([f]) => f) : []),
+    sourceMeta(existing).fields ??
+      (existing ? [...MONTHLY_EDITOR_FIELDS.map(([f]) => f), ...archivedMonthlyFields] : []),
   );
   const values: Record<string, unknown> = {
     month: `${month}-01`,
