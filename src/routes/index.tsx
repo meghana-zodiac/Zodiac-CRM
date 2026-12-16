@@ -19,6 +19,7 @@ import {
   homeActivityLink,
 } from "@/lib/home";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
+import { MasterSheetBookings } from "@/components/crm/master-sheet-bookings";
 import { useOwnerScope, ownerMatches } from "@/components/crm/owner-filter";
 import { bdTeamMembersQuery } from "@/lib/poa";
 const panel = "rounded-xl border border-border bg-surface shadow-panel";
@@ -150,6 +151,9 @@ export function HomePage() {
               </button>
             ))}
           </div>
+          {identity.isAdmin && scope === "all" && (
+            <MasterSheetBookings userId={identity.member.id} month={today.slice(0, 7)} />
+          )}
           <nav aria-label="Quick access" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { label: "Leads", to: "/leads", icon: Sparkles },

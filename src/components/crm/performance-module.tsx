@@ -33,6 +33,7 @@ import { RecordDialog } from "./record-dialog";
 import { ClientDetails } from "./client-details";
 import { accountFields, leadFields } from "./field-defs";
 import { EodModule } from "./eod-module";
+import { MasterSheetBookings } from "./master-sheet-bookings";
 import { EodReviewModule } from "./eod-review-module";
 import {
   accountsQuery,
@@ -751,6 +752,7 @@ export function TeamPerformanceModule() {
       ? people.globalOwner
       : "all"
     : (people.member?.display_name ?? "");
+  const bookingsAdminId = people.isAdmin && owner === "all" ? people.member?.id : undefined;
   const [editOwner, setEditOwner] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(40);
@@ -880,12 +882,16 @@ export function TeamPerformanceModule() {
             actual={monthlyClientTotal(rows, dailyRows, owner, bounds.start, bounds.end)}
             target={sumRecorded(rows, "clients_acquired_target")}
           />
-          <Stat
-            label="Bookings"
-            actual={sumRecorded(rows, "bookings_actual")}
-            target={sumRecorded(rows, "bookings_target")}
-            money
-          />
+          {bookingsAdminId ? (
+            <MasterSheetBookings userId={bookingsAdminId} month={month} ytd={ytd} />
+          ) : (
+            <Stat
+              label="Bookings"
+              actual={sumRecorded(rows, "bookings_actual")}
+              target={sumRecorded(rows, "bookings_target")}
+              money
+            />
+          )}
           <Stat
             label="Revenue received"
             actual={sumRecorded(rows, "total_revenue_actual")}
@@ -896,7 +902,7 @@ export function TeamPerformanceModule() {
       )}
       <p className="text-xs text-muted-foreground">
         Saved monthly client figures override automatic counts. Unrecorded months use confirmed CRM
-        onboardings. Bookings and revenue remain manual; the same work is never added twice.
+        onboardings. Individual bookings and revenue use saved performance figures.
       </p>
       <section className={panel}>
         <h2 className="border-b border-border p-4 font-medium">
