@@ -47,7 +47,7 @@ import { bdTeamMembersQuery } from "@/lib/poa";
 import {
   DAILY_TARGETS,
   DAILY_ACTUALS,
-  MONTHLY_FIELDS,
+  MONTHLY_EDITOR_FIELDS,
   performanceToday,
   periodRange,
   dailyPerformanceQuery,
@@ -168,7 +168,7 @@ function NumericFields({
             aria-label={label}
             type="number"
             min="0"
-            step={f.includes("revenue") || f.includes("bookings") ? "0.01" : "1"}
+            step={f.includes("revenue") ? "0.01" : "1"}
             disabled={disabled}
             value={draft[f] ?? ""}
             onChange={(e) =>
@@ -682,7 +682,7 @@ function MonthlyEditor({
   const client = useQueryClient();
   const [snapshot] = useState(existing);
   const [draft, setDraft] = useState<NumericDraft>(() =>
-    Object.fromEntries(MONTHLY_FIELDS.map(([f]) => [f, recordedValue(existing, f) ?? ""])),
+    Object.fromEntries(MONTHLY_EDITOR_FIELDS.map(([f]) => [f, recordedValue(existing, f) ?? ""])),
   );
   const save = useMutation({
     mutationFn: () => savePerformanceMonthly(snapshot, month, owner, draft, isAdmin),
@@ -704,14 +704,14 @@ function MonthlyEditor({
     >
       <h3 className="font-medium">Targets {isAdmin ? "" : "· set by your admin"}</h3>
       <NumericFields
-        fields={MONTHLY_FIELDS.filter(([f]) => f.endsWith("_target"))}
+        fields={MONTHLY_EDITOR_FIELDS.filter(([f]) => f.endsWith("_target"))}
         draft={draft}
         setDraft={setDraft}
         disabled={!isAdmin}
       />
       <h3 className="font-medium">Monthly achievements</h3>
       <NumericFields
-        fields={MONTHLY_FIELDS.filter(([f]) => !f.endsWith("_target"))}
+        fields={MONTHLY_EDITOR_FIELDS.filter(([f]) => !f.endsWith("_target"))}
         draft={draft}
         setDraft={setDraft}
       />
@@ -874,17 +874,11 @@ export function TeamPerformanceModule() {
       {monthly.isPending ? (
         <p className="text-sm text-muted-foreground">Loading monthly figures…</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Stat
             label="Clients acquired"
             actual={monthlyClientTotal(rows, dailyRows, owner, bounds.start, bounds.end)}
             target={sumRecorded(rows, "clients_acquired_target")}
-          />
-          <Stat
-            label="Bookings"
-            actual={sumRecorded(rows, "bookings_actual")}
-            target={sumRecorded(rows, "bookings_target")}
-            money
           />
           <Stat
             label="Revenue received"
@@ -896,7 +890,7 @@ export function TeamPerformanceModule() {
       )}
       <p className="text-xs text-muted-foreground">
         Saved monthly client figures override automatic counts. Unrecorded months use confirmed CRM
-        onboardings. Bookings and revenue remain manual; the same work is never added twice.
+        onboardings. Revenue uses saved monthly figures.
       </p>
       <section className={panel}>
         <h2 className="border-b border-border p-4 font-medium">
@@ -906,13 +900,11 @@ export function TeamPerformanceModule() {
           <table className="w-full">
             <thead>
               <tr>
-                {["Executive", "Clients acquired", "Bookings", "Revenue received", ""].map(
-                  (s, i) => (
-                    <th className={th} key={i}>
-                      {s}
-                    </th>
-                  ),
-                )}
+                {["Executive", "Clients acquired", "Revenue received", ""].map((s, i) => (
+                  <th className={th} key={i}>
+                    {s}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -925,7 +917,6 @@ export function TeamPerformanceModule() {
                       {number(monthlyClientTotal(mine, dailyRows, n, bounds.start, bounds.end))} /{" "}
                       {number(sumRecorded(mine, "clients_acquired_target"))}
                     </td>
-                    <td className={td}>{number(sumRecorded(mine, "bookings_actual"), true)}</td>
                     <td className={td}>
                       {number(sumRecorded(mine, "total_revenue_actual"), true)}
                     </td>

@@ -56,6 +56,9 @@ export const MONTHLY_FIELDS = [
   ["other_services_revenue_actual", "Other services revenue received (₹)"],
   ["total_revenue_actual", "Total revenue received (₹)"],
 ] as const;
+export const MONTHLY_EDITOR_FIELDS = MONTHLY_FIELDS.filter(
+  ([field]) => field !== "bookings_target" && field !== "bookings_actual",
+);
 export type DailyField = (typeof DAILY_TARGETS)[number][0] | (typeof DAILY_ACTUALS)[number][0];
 export type MonthlyField = (typeof MONTHLY_FIELDS)[number][0];
 export type NumericDraft = Record<string, number | "">;
@@ -320,7 +323,7 @@ export async function savePerformanceMonthly(
     team_member: owner,
     updated_at: new Date().toISOString(),
   };
-  for (const [field] of MONTHLY_FIELDS) {
+  for (const [field] of MONTHLY_EDITOR_FIELDS) {
     if (field.endsWith("_target") && !isAdmin) continue;
     values[field] = draft[field] === "" || draft[field] === undefined ? 0 : draft[field];
     if (draft[field] !== "" && draft[field] !== undefined) fields.add(field);

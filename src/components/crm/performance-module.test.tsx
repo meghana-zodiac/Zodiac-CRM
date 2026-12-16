@@ -160,6 +160,13 @@ describe("performance screens", () => {
     expect(html).not.toContain("987654");
     expect(html).toContain("Nuzhat K");
   });
+  it("hides saved bookings figures while keeping revenue on Team Performance", () => {
+    state.admin = true;
+    const html = renderToStaticMarkup(<TeamPerformanceModule />);
+    expect(html).not.toContain("Bookings");
+    expect(html).not.toContain("₹10,00,000");
+    expect(html).toContain("Revenue received");
+  });
   it("ignores a previously saved admin filter on performance pages", () => {
     state.admin = true;
     state.globalOwner = "Meghana M";
