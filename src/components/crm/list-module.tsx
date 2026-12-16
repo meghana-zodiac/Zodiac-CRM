@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, FilterPanel, ModuleHeader, type ViewMode } from "./module-chrome";
 import { RecordDialog, type FieldDef } from "./record-dialog";
 import { RowActions } from "./row-actions";
+import {
+  COMPANIES_PER_PAGE,
+  CompanyCard,
+  CompanyDirectory,
+  CompanyPagination,
+} from "./company-directory";
 import { ownerMatches, useOwnerScope } from "./owner-filter";
 import { RecordDetailsSheet } from "./record-details-sheet";
 import {
@@ -28,6 +34,7 @@ export type Column<T> = {
 };
 
 const ROWS_PER_PAGE = 100;
+type CompanyContacts<T> = [T, ...T[]];
 
 export function ListModule<T extends { id: string }>({
   title,
@@ -61,6 +68,7 @@ export function ListModule<T extends { id: string }>({
   renderGroupHeader,
   toolbarFilters,
   paginationResetKey,
+  companyDirectory,
 }: {
   title: string;
   createLabel: string;
@@ -93,6 +101,16 @@ export function ListModule<T extends { id: string }>({
   renderGroupHeader?: (row: T, contactCount: number) => React.ReactNode;
   toolbarFilters?: React.ReactNode;
   paginationResetKey?: string;
+  companyDirectory?: {
+    quickFilters?: React.ReactNode;
+    card: (contacts: CompanyContacts<T>) => {
+      name: string;
+      industry: React.ReactNode;
+      badge?: React.ReactNode;
+      metadata: React.ReactNode;
+    };
+    details: (contacts: CompanyContacts<T>, edit: (row: T) => void) => React.ReactNode;
+  };
 }) {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<ViewMode>("list");
@@ -108,6 +126,7 @@ export function ListModule<T extends { id: string }>({
     },
     table === "leads",
   );
+  const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
@@ -176,40 +195,50 @@ export function ListModule<T extends { id: string }>({
       ),
     [filterOptions, filterValue, rows],
   );
-  const orderedFiltered = useMemo(() => {
-    if (!groupBy) return filtered;
-    const groups = new Map<string, T[]>();
-    filtered.forEach((row) => {
-      const key = groupBy(row);
-      const group = groups.get(key);
-      if (group) group.push(row);
-      else groups.set(key, [row]);
-    });
-    return Array.from(groups.values()).flat();
+  const groups = useMemo(() => {
+    const grouped = new Map<string, CompanyContacts<T>>();
+    if (groupBy) {
+      for (const row of filtered) {
+        const key = groupBy(row);
+        const group = grouped.get(key);
+        if (group) group.push(row);
+        else grouped.set(key, [row]);
+      }
+    }
+    return grouped;
   }, [filtered, groupBy]);
+  const orderedFiltered = useMemo(
+    () => (groupBy && !companyDirectory ? Array.from(groups.values()).flat() : filtered),
+    [companyDirectory, filtered, groupBy, groups],
+  );
   const groupContactCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    if (!groupBy) return counts;
+    if (!groupBy || companyDirectory) return counts;
     orderedFiltered.forEach((row) => {
       const key = groupBy(row);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     });
     return counts;
-  }, [orderedFiltered, groupBy]);
-  const pageCount = Math.max(1, Math.ceil(orderedFiltered.length / ROWS_PER_PAGE));
+  }, [orderedFiltered, groupBy, companyDirectory]);
+  const count = companyDirectory ? groups.size : filtered.length;
+  const pageSize = companyDirectory ? COMPANIES_PER_PAGE : ROWS_PER_PAGE;
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const companyContacts = selectedCompany == null ? undefined : groups.get(selectedCompany);
   const visibleRows = useMemo(
     () => orderedFiltered.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE),
     [orderedFiltered, page],
   );
-  const isGroupStart = (row: T, index: number) =>
-    Boolean(
-      groupBy &&
-      renderGroupHeader &&
-      (index === 0 || groupBy(visibleRows[index - 1]) !== groupBy(row)),
+  const isGroupStart = (row: T, index: number) => {
+    const previous = visibleRows[index - 1];
+    return Boolean(
+      groupBy && renderGroupHeader && (!previous || groupBy(previous) !== groupBy(row)),
     );
+  };
 
   useEffect(() => {
     setPage(1);
+    setSelectedCompany(null);
   }, [search, filter, owner, view, paginationResetKey]);
 
   useEffect(() => {
@@ -234,10 +263,10 @@ export function ListModule<T extends { id: string }>({
     <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
       <ModuleHeader
         title={title}
-        count={filtered.length}
+        count={count}
         search={search}
         onSearchChange={setSearch}
-        {...(tile
+        {...(tile || companyDirectory
           ? {
               view,
               onViewChange: setView,
@@ -283,7 +312,7 @@ export function ListModule<T extends { id: string }>({
         </div>
       ) : null}
 
-      {toolbarFilters ? (
+      {toolbarFilters && !companyDirectory ? (
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
           {toolbarFilters}
         </div>
@@ -317,10 +346,43 @@ export function ListModule<T extends { id: string }>({
               : "min-w-0 flex-1 p-4 sm:p-5"
           }
         >
+          {toolbarFilters && companyDirectory ? (
+            <details className="mb-4 rounded-lg border border-border p-3">
+              <summary className="cursor-pointer text-sm text-muted-foreground">
+                More filters
+              </summary>
+              <div className="mt-3 flex flex-wrap items-center gap-3">{toolbarFilters}</div>
+            </details>
+          ) : null}
+          {companyDirectory?.quickFilters}
           {isLoading ? (
             <EmptyState message={`Loading ${title.toLowerCase()}…`} />
           ) : filtered.length === 0 ? (
             <EmptyState message={`No ${title.toLowerCase()} match this view.`} />
+          ) : companyDirectory ? (
+            <CompanyDirectory
+              view={view}
+              detailTitle="Lead company details"
+              detailDescription="Contacts and lead details."
+              onClose={() => setSelectedCompany(null)}
+              cards={Array.from(groups.entries())
+                .slice((currentPage - 1) * COMPANIES_PER_PAGE, currentPage * COMPANIES_PER_PAGE)
+                .map(([key, contacts]) => (
+                  <CompanyCard
+                    key={key}
+                    {...companyDirectory.card(contacts)}
+                    selected={selectedCompany === key}
+                    onSelect={() => setSelectedCompany(key)}
+                  />
+                ))}
+              details={
+                companyContacts ? (
+                  <div key={selectedCompany}>
+                    {companyDirectory.details(companyContacts, openEdit)}
+                  </div>
+                ) : null
+              }
+            />
           ) : tile && view === "tile" ? (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {visibleRows.map((row) => (
@@ -615,7 +677,7 @@ export function ListModule<T extends { id: string }>({
             </>
           )}
 
-          {!isLoading && filtered.length > ROWS_PER_PAGE ? (
+          {!companyDirectory && !isLoading && filtered.length > ROWS_PER_PAGE ? (
             <div className="mt-3 flex flex-col items-stretch gap-3 rounded-lg border border-border bg-surface px-3 py-2 shadow-panel sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-muted-foreground">
                 Showing {(page - 1) * ROWS_PER_PAGE + 1}–
@@ -646,6 +708,18 @@ export function ListModule<T extends { id: string }>({
           ) : null}
         </div>
       </div>
+
+      {companyDirectory && !isLoading ? (
+        <CompanyPagination
+          page={currentPage}
+          total={count}
+          label="Lead companies"
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            setSelectedCompany(null);
+          }}
+        />
+      ) : null}
 
       <RecordDialog
         open={dialogOpen}

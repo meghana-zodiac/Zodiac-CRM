@@ -1,4 +1,3 @@
-import { LinkedInLink } from "@/components/crm/linkedin-link";
 import { linkedinUrl, validateLinkedInUrl } from "@/lib/linkedin-url";
 import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
@@ -13,18 +12,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Clock3,
-  FileSpreadsheet,
-  Mail,
-  MessageCircle,
-  NotebookPen,
-  Phone,
-  RefreshCw,
-} from "lucide-react";
+import { Clock3, FileSpreadsheet, MessageCircle, NotebookPen, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import { ListModule, type Column } from "@/components/crm/list-module";
+import { ListModule } from "@/components/crm/list-module";
+import { CompanyFilters } from "@/components/crm/company-directory";
+import { RowActions } from "@/components/crm/row-actions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModuleTabs, type ModuleTab } from "@/components/crm/module-tabs";
 import { ApolloProspector } from "@/components/crm/apollo-prospector";
 import { StatusPill } from "@/components/crm/status-pill";
@@ -52,7 +46,7 @@ import {
 } from "@/lib/crm";
 import { syncCeipalLeadContacts, syncCeipalLeads } from "@/lib/ceipal.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { whatsappNumber, telephoneUrl, dialNumbers } from "@/lib/phone-links";
+import { dialNumbers, whatsappNumber, telephoneUrl } from "@/lib/phone-links";
 import { leadPriorityStyle, LEAD_PRIORITY_STYLES } from "@/lib/lead-priority";
 import { ownerMatches, useOwnerScope } from "@/components/crm/owner-filter";
 import {
@@ -158,6 +152,7 @@ type InlineLeadField =
   | "phone"
   | "phone_2"
   | "email"
+  | "email_2"
   | "landline"
   | "age_or_dob"
   | "notes";
@@ -540,6 +535,33 @@ function LeadsPage() {
       onSave={(value) => inlineLeadUpdate.mutateAsync({ id: row.id, field, value })}
     />
   );
+  function phoneField(row: Lead, field: "phone" | "phone_2" | "landline") {
+    const numbers = dialNumbers(row[field]);
+    if (numbers.length <= 1) {
+      return inlineCell(row, field, undefined, false, telephoneUrl(row[field]), "Call number");
+    }
+    return (
+      <>
+        {inlineCell(row, field)}
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {numbers.map((number) => (
+            <a
+              key={number}
+              href={telephoneUrl(number)}
+              data-call-record-id={row.id}
+              data-call-record-type="Lead"
+              data-call-country={row.country ?? undefined}
+              className="text-primary hover:underline"
+              aria-label={`Call ${number}`}
+            >
+              {number}
+            </a>
+          ))}
+        </div>
+      </>
+    );
+  }
+
   const ceipalLeadSync = useMutation({
     mutationFn: () => runCeipalSync(),
     onSuccess: async (result) => {
@@ -566,26 +588,10 @@ function LeadsPage() {
     onError: (error: Error) => toast.error(`${error.message} Completed batches remain saved.`),
   });
 
-  const columns: Column<Lead>[] = [
-    {
-      header: "Name",
-      width: 160,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "contact_name"),
-    },
-    {
-      header: "Designation",
-      width: 160,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "designation"),
-    },
+  const fields = [
     {
       header: "Priority",
-      width: 128,
-      inlineEditable: true,
-      render: (row) => (
+      render: (row: Lead) => (
         <PrioritySelect
           value={row.priority}
           disabled={priorityUpdate.isPending}
@@ -595,9 +601,7 @@ function LeadsPage() {
     },
     {
       header: "Call status",
-      width: 200,
-      className: "px-3 py-2.5",
-      render: (row) => (
+      render: (row: Lead) => (
         <CallStatusSelect
           value={row.call_status}
           disabled={callStatusUpdate.isPending}
@@ -607,17 +611,11 @@ function LeadsPage() {
     },
     {
       header: "Notes",
-      width: 240,
-      className: "whitespace-normal break-words px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "notes"),
+      render: (row: Lead) => inlineCell(row, "notes"),
     },
     {
       header: "LinkedIn URL",
-      width: 220,
-      className: "truncate px-3 py-2.5",
-      inlineEditable: true,
-      render: (row) =>
+      render: (row: Lead) =>
         inlineCell(
           row,
           "linkedin_url",
@@ -629,69 +627,35 @@ function LeadsPage() {
     },
     {
       header: "Current company",
-      moreDetails: true,
-      width: 200,
-      groupedHidden: true,
-      className: "truncate px-3 py-2.5 font-medium text-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "company_name", undefined, true),
+      render: (row: Lead) => inlineCell(row, "company_name", undefined, true),
     },
     {
       header: "Industry",
-      moreDetails: true,
-      width: 120,
-      groupedHidden: true,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "industry"),
+      render: (row: Lead) => inlineCell(row, "industry"),
     },
     {
       header: "Current location",
-      moreDetails: true,
-      width: 140,
-      groupedHidden: true,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "city"),
+      render: (row: Lead) => inlineCell(row, "city"),
     },
     {
       header: "Country",
-      moreDetails: true,
-      width: 120,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "country", leadCountryName(row.country) || "Not set"),
+      render: (row: Lead) => inlineCell(row, "country", leadCountryName(row.country) || "Not set"),
     },
     {
       header: "Phone 1",
-      width: 140,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
-        inlineCell(row, "phone", undefined, false, telephoneUrl(row.phone), "Call number"),
+      render: (row: Lead) => phoneField(row, "phone"),
     },
     {
       header: "Phone 2",
-      width: 140,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
-        inlineCell(row, "phone_2", undefined, false, telephoneUrl(row.phone_2), "Call number"),
+      render: (row: Lead) => phoneField(row, "phone_2"),
     },
     {
       header: "Landline",
-      width: 140,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
-        inlineCell(row, "landline", undefined, false, telephoneUrl(row.landline), "Call number"),
+      render: (row: Lead) => phoneField(row, "landline"),
     },
     {
       header: "Email ID",
-      width: 200,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
+      render: (row: Lead) =>
         inlineCell(
           row,
           "email",
@@ -703,10 +667,7 @@ function LeadsPage() {
     },
     {
       header: "Email 2",
-      width: 200,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) =>
+      render: (row: Lead) =>
         inlineCell(
           row,
           "email_2",
@@ -718,34 +679,159 @@ function LeadsPage() {
     },
     {
       header: "Date of birth",
-      moreDetails: true,
-      width: 120,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      inlineEditable: true,
-      render: (row) => inlineCell(row, "age_or_dob", formatDateOnly(row.age_or_dob)),
+      render: (row: Lead) => inlineCell(row, "age_or_dob", formatDateOnly(row.age_or_dob)),
+    },
+    {
+      header: "Date added",
+      render: (row: Lead) =>
+        new Date(row.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }),
     },
     {
       header: "Lead source",
-      moreDetails: true,
-      width: 140,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      render: (row) => row.source ?? "—",
+      render: (row: Lead) => row.source ?? "—",
     },
     {
       header: "Estimated value",
-      moreDetails: true,
-      width: 120,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      render: (row) => currency(row.estimated_value),
+      render: (row: Lead) => currency(row.estimated_value),
     },
     {
       header: "Owner",
-      moreDetails: true,
-      width: 140,
-      className: "truncate px-3 py-2.5 text-muted-foreground",
-      render: (row) => row.owner_name ?? "—",
+      render: (row: Lead) => row.owner_name ?? "—",
     },
   ];
+
+  function contactActions(row: Lead) {
+    const openActivity = (type: ActivityType, title: string) => {
+      setActivityEditing(null);
+      setActivityLead(row);
+      setActivityType(type);
+      setActivityTitle(title);
+      setHideActivityType(type === "Task");
+      setActivityDialogOpen(true);
+    };
+
+    const whatsAppPhone = row.phone ?? row.phone_2;
+    return (
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {whatsAppPhone ? (
+          <a
+            href={whatsappUrl(whatsAppPhone)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+          >
+            <MessageCircle className="size-3.5" /> WhatsApp
+          </a>
+        ) : null}
+        <button
+          type="button"
+          className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+          onClick={() => openActivity("Call", `Call with ${row.contact_name ?? row.company_name}`)}
+        >
+          <NotebookPen className="size-3.5" /> Log call
+        </button>
+        <button
+          type="button"
+          className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
+          onClick={() => openActivity("Task", `Follow up: ${row.company_name}`)}
+        >
+          <Clock3 className="size-3.5" /> Follow-up
+        </button>
+      </div>
+    );
+  }
+
+  const contactFieldNames = [
+    "Priority",
+    "Call status",
+    "Notes",
+    "LinkedIn URL",
+    "Phone 1",
+    "Phone 2",
+    "Landline",
+    "Email ID",
+    "Email 2",
+  ];
+
+  function renderFields(row: Lead, section: "contacts" | "overview") {
+    const columns = fields.filter(
+      (field) => contactFieldNames.includes(field.header) === (section === "contacts"),
+    );
+    return (
+      <dl className="grid gap-3 sm:grid-cols-2">
+        {columns.map((field) => (
+          <div
+            key={field.header}
+            className={field.header === "Notes" ? "min-w-0 sm:col-span-2" : "min-w-0"}
+          >
+            <dt className="mb-1 text-xs font-semibold text-muted-foreground">{field.header}</dt>
+            <dd className="whitespace-pre-wrap break-words text-sm">{field.render(row)}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+
+  function companyDetails(contacts: [Lead, ...Lead[]], edit: (row: Lead) => void) {
+    const company = contacts[0];
+    return (
+      <section
+        className="min-w-0 rounded-xl border border-border bg-surface p-4 shadow-panel sm:p-5"
+        aria-label="Lead company details"
+      >
+        <h2 className="break-words pr-6 text-lg font-semibold">
+          {company.company_name || "Company not specified"}
+        </h2>
+        <div className="mt-2">
+          <ConvertLeadButton lead={company} />
+        </div>
+        <Tabs defaultValue="contacts" className="mt-4">
+          <TabsList className="flex h-auto flex-wrap justify-start">
+            <TabsTrigger value="contacts">Contacts</TabsTrigger>
+            <TabsTrigger value="overview">More details</TabsTrigger>
+          </TabsList>
+          <TabsContent value="contacts">
+            <div className="mt-4 space-y-3">
+              <h3 className="text-sm font-semibold">HR contacts</h3>
+              {contacts.map((row) => (
+                <article key={row.id} className="space-y-2 rounded-lg border border-border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 break-words">
+                      <div className="text-sm font-medium">
+                        {inlineCell(
+                          row,
+                          "contact_name",
+                          row.contact_name || "Contact name not specified",
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {inlineCell(row, "designation")}
+                      </div>
+                    </div>
+                    <RowActions table="leads" id={row.id} label="Lead" onEdit={() => edit(row)} />
+                  </div>
+                  {renderFields(row, "contacts")}
+                  {contactActions(row)}
+                </article>
+              ))}
+            </div>
+          </TabsContent>
+          <TabsContent value="overview">
+            <div className="mt-4 space-y-2">
+              {contacts.map((row) => (
+                <article key={row.id} className="space-y-2 rounded-lg border border-border p-3">
+                  <h3 className="break-words text-sm font-semibold">
+                    {row.contact_name || "Contact name not specified"}
+                  </h3>
+                  {renderFields(row, "overview")}
+                </article>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+      </section>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
@@ -780,89 +866,57 @@ function LeadsPage() {
             </div>
           ) : null}
           <ListModule<Lead>
-            title={tab === "ceipal" ? "CEIPAL Leads" : "Uploaded Leads"}
+            title={tab === "ceipal" ? "CEIPAL Leads" : "Corporate Leads"}
             createLabel="Add Lead"
             recordLabel="Lead"
             table="leads"
             fields={leadFields}
             rows={visibleRows}
             isLoading={activeLeadsQuery.isLoading}
-            columns={columns}
-            mobileColumns={[
-              { header: "HR / Contact", render: (row) => row.contact_name ?? "—" },
-              {
-                header: "Current company",
-                groupedHidden: true,
-                className: "font-medium text-foreground",
-                render: (row) => row.company_name,
-              },
-              { header: "Designation", render: (row) => row.designation ?? "—" },
-              {
-                header: "LinkedIn URL",
-                render: (row) => <LinkedInLink value={row.linkedin_url} />,
-              },
-              {
-                header: "Location",
-                groupedHidden: true,
-                render: (row) =>
-                  [row.city, leadCountryName(row.country)].filter(Boolean).join(", ") || "—",
-              },
-            ]}
-            fixedColumnWidths
-            leadingColumn={{
-              header: "Date",
-              width: 112,
-              render: (row) =>
-                new Date(row.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }),
-            }}
-            freezeTable
+            columns={[]}
             groupBy={leadCompanyKey}
-            renderGroupHeader={(row, contactCount) => (
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground sm:text-base">
-                    {row.company_name || "Company not specified"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <ConvertLeadButton lead={row} />
-                  <span className="w-fit shrink-0 rounded-full border border-primary/20 bg-surface px-2.5 py-1 text-xs font-medium text-primary">
-                    {contactCount} HR {contactCount === 1 ? "contact" : "contacts"}
-                  </span>
-                </div>
-              </div>
-            )}
+            companyDirectory={{
+              quickFilters: (
+                <CompanyFilters
+                  label="Lead priority"
+                  value={priority}
+                  options={[
+                    { value: "all", label: "All priorities" },
+                    ...LEAD_PRIORITIES.map((value) => ({ value, label: value })),
+                    { value: UNASSIGNED_PRIORITY, label: "Not set" },
+                  ]}
+                  onChange={setPriority}
+                />
+              ),
+              card: (contacts) => {
+                const company = contacts[0];
+                const owners = [...new Set(contacts.map((row) => row.owner_name).filter(Boolean))];
+                return {
+                  name: company.company_name || "Company not specified",
+                  industry: contacts.find((row) => row.industry)?.industry || "Industry not set",
+                  badge: (
+                    <StatusPill>
+                      {contacts.length} {contacts.length === 1 ? "contact" : "contacts"}
+                    </StatusPill>
+                  ),
+                  metadata: (
+                    <>
+                      <span>
+                        {owners.length > 1 ? "BD owners" : "BD owner"}:{" "}
+                        {owners.join(", ") || "Not assigned"}
+                      </span>
+                      {company.country ? <span>{leadCountryName(company.country)}</span> : null}
+                    </>
+                  ),
+                };
+              },
+              details: companyDetails,
+            }}
             allowCreate={tab !== "ceipal"}
             filterPlacement="toolbar"
             paginationResetKey={`${market}:${country}:${priority}:${tab}`}
             toolbarFilters={
               <>
-                <div className="flex w-full items-center gap-2 sm:w-auto">
-                  <span className="text-xs font-semibold text-muted-foreground">Priority</span>
-                  <Select value={priority} onValueChange={setPriority}>
-                    <SelectTrigger
-                      className={`w-full sm:w-48 ${leadPriorityStyle(priority)?.pill ?? "bg-surface"}`}
-                      aria-label="Filter by priority"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All priorities</SelectItem>
-                      {LEAD_PRIORITIES.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <span className="flex items-center gap-2">
-                            <span
-                              className={`size-2.5 rounded-full ${LEAD_PRIORITY_STYLES[value].dot}`}
-                              aria-hidden="true"
-                            />
-                            {value}
-                          </span>
-                        </SelectItem>
-                      ))}
-                      <SelectItem value={UNASSIGNED_PRIORITY}>Not set</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <span className="text-xs font-semibold text-muted-foreground">Market</span>
                   <Select
@@ -957,129 +1011,6 @@ function LeadsPage() {
               row.source,
               row.notes,
             ]}
-            tile={(row) => (
-              <>
-                <p className="text-sm font-semibold text-foreground">{row.company_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {row.contact_name ?? "—"} · {row.phone ?? row.phone_2 ?? row.landline ?? "—"} ·{" "}
-                  {row.city ?? "—"}
-                  {row.country ? ` · ${leadCountryName(row.country)}` : ""}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <StatusPill
-                    className={`border border-border ring-0 ${leadPriorityStyle(row.priority)?.pill ?? ""}`}
-                  >
-                    {leadPriorityStyle(row.priority) ? (
-                      <span
-                        className={`size-2 rounded-full ${leadPriorityStyle(row.priority)?.dot}`}
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                    {row.priority ?? "Priority not set"}
-                  </StatusPill>
-                  {row.industry ? <StatusPill tone="info">{row.industry}</StatusPill> : null}
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {currency(row.estimated_value)} · {row.source ?? "—"}
-                </p>
-              </>
-            )}
-            mobileActions={(row) => {
-              const numbers = [
-                { label: "Phone 1", value: row.phone },
-                { label: "Phone 2", value: row.phone_2 },
-                { label: "Landline", value: row.landline },
-              ].flatMap((item) =>
-                dialNumbers(item.value).map((value) => ({ label: item.label, value })),
-              );
-              const whatsappNumber = row.phone ?? row.phone_2;
-              const openActivity = (type: ActivityType, title: string) => {
-                setActivityEditing(null);
-                setActivityLead(row);
-                setActivityType(type);
-                setActivityTitle(title);
-                setHideActivityType(type === "Task");
-                setActivityDialogOpen(true);
-              };
-
-              return (
-                <div
-                  className="space-y-2"
-                  data-call-record-id={row.id}
-                  data-call-record-type="Lead"
-                  data-call-country={row.country ?? undefined}
-                >
-                  <PrioritySelect
-                    value={row.priority}
-                    disabled={priorityUpdate.isPending}
-                    onChange={(priority) => priorityUpdate.mutate({ id: row.id, priority })}
-                  />
-                  <CallStatusSelect
-                    value={row.call_status}
-                    disabled={callStatusUpdate.isPending}
-                    onChange={(status) => void updateCallStatus(row, status)}
-                  />
-                  <div className="whitespace-pre-wrap break-words px-1 text-sm">
-                    <p className="mb-1 text-xs font-semibold text-muted-foreground">Notes</p>
-                    {inlineCell(row, "notes")}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {numbers.map(({ label, value }) => (
-                      <a
-                        key={`${label}-${value}`}
-                        href={telephoneUrl(value)}
-                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                        aria-label={`Call ${label}: ${value}`}
-                      >
-                        <Phone className="size-3.5 shrink-0" />{" "}
-                        <span className="break-all">
-                          {label}: {value}
-                        </span>
-                      </a>
-                    ))}
-
-                    {whatsappNumber ? (
-                      <a
-                        href={whatsappUrl(whatsappNumber)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                      >
-                        <MessageCircle className="size-3.5" /> WhatsApp
-                      </a>
-                    ) : null}
-                    {row.email ? (
-                      <a
-                        href={gmailComposeUrl(row.email)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                      >
-                        <Mail className="size-3.5 shrink-0" />{" "}
-                        <span className="break-all">Email: {row.email}</span>
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                      onClick={() =>
-                        openActivity("Call", `Call with ${row.contact_name ?? row.company_name}`)
-                      }
-                    >
-                      <NotebookPen className="size-3.5" /> Log call
-                    </button>
-                    <button
-                      type="button"
-                      className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-primary hover:bg-primary/10"
-                      onClick={() => openActivity("Task", `Follow up: ${row.company_name}`)}
-                    >
-                      <Clock3 className="size-3.5" /> Follow-up
-                    </button>
-                  </div>
-                </div>
-              );
-            }}
           />
           <LeadImportDialog
             open={importOpen}
@@ -1091,24 +1022,23 @@ function LeadsPage() {
             onOpenChange={setActivityDialogOpen}
             table="activities"
             title={activityTitle}
-            description={
-              hideActivityType
-                ? "Choose the date and time, then save. This task is linked to the lead and will appear under Tasks. You will receive a CRM pop-up when it is due, or at the reminder time if set."
-                : undefined
-            }
+            {...(hideActivityType
+              ? {
+                  description:
+                    "Choose the date and time, then save. This task is linked to the lead and will appear under Tasks. You will receive a CRM pop-up when it is due, or at the reminder time if set.",
+                }
+              : {})}
             fields={activityFormFields}
             record={activityDraft}
-            fixedValues={
-              activityLead && !activityEditing
-                ? {
+            {...(activityLead && !activityEditing
+              ? {
+                  fixedValues: {
                     related_to_type: "Corporate Lead",
                     related_to_id: activityLead.id,
-                    ...(hideActivityType && !activityEditing
-                      ? leadFollowUpValues(activityLead)
-                      : {}),
-                  }
-                : undefined
-            }
+                    ...(hideActivityType ? leadFollowUpValues(activityLead) : {}),
+                  },
+                }
+              : {})}
             invalidateKeys={["activities"]}
           />
         </>

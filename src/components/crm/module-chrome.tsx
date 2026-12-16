@@ -48,15 +48,17 @@ export function ModuleHeader({
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          className="rounded-full lg:hidden"
-          onClick={onToggleFilters}
-        >
-          <SlidersHorizontal className="size-4" />
-          Filters
-        </Button>
+        {onToggleFilters ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full lg:hidden"
+            onClick={onToggleFilters}
+          >
+            <SlidersHorizontal className="size-4" />
+            Filters
+          </Button>
+        ) : null}
         <div className="relative min-w-0 flex-1 sm:flex-none">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
