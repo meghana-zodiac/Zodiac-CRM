@@ -510,8 +510,18 @@ export async function updateRecord(
 }
 
 export async function deleteRecord(table: CrmTable, id: string): Promise<void> {
-  const { error } = await supabase.from(table).delete().eq("id", id);
+  const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
+  if (error?.code === "23503") {
+    throw new Error(
+      table === "accounts"
+        ? "This client cannot be deleted while it has linked records such as contracts or shared proposals. Its history has been preserved."
+        : "This record cannot be deleted because other records are linked to it.",
+    );
+  }
   if (error) throw new Error(error.message);
+  if (data?.length !== 1) {
+    throw new Error("Nothing was deleted. The record may no longer exist, or you may not have permission to delete it.");
+  }
 }
 
 /* -------------------------------- formatters ------------------------------ */
