@@ -18,6 +18,7 @@ import {
   Layers,
   LogOut,
   ShieldCheck,
+  TriangleAlert,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -522,6 +523,23 @@ export function CrmShell({
             </DropdownMenu>
           </div>
         </header>
+
+        <aside
+          aria-labelledby="crm-stability-notice"
+          className="mx-3 mt-3 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 sm:mx-5 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+        >
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <div>
+            <p id="crm-stability-notice" className="font-semibold">
+              CRM stability notice
+            </p>
+            <p className="mt-0.5">
+              The recent date-filter update briefly made Corporate Leads unavailable. The page has
+              been restored. We’re pausing new CRM changes until the core workflows have been
+              tested.
+            </p>
+          </div>
+        </aside>
 
         <UpdateBanner />
         <CallDraftRecovery onResume={setReviewCall} />
