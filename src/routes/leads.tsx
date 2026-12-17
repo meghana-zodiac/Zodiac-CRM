@@ -432,6 +432,7 @@ function LeadsPage() {
   );
 
   const activeLeadsQuery = tab === "ceipal" ? ceipalLeads : uploadedLeads;
+  const activeRows = activeLeadsQuery.data ?? [];
   const leadDates = useMemo(
     () =>
       (activeLeadsQuery.data ?? [])
