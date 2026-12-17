@@ -12,7 +12,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock3, FileSpreadsheet, MessageCircle, NotebookPen, RefreshCw } from "lucide-react";
+import {
+  Clock3,
+  FileSpreadsheet,
+  MessageCircle,
+  NotebookPen,
+  Phone,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { ListModule } from "@/components/crm/list-module";
@@ -715,9 +722,23 @@ function LeadsPage() {
       setActivityDialogOpen(true);
     };
 
+    const callHref = [row.phone, row.phone_2, row.landline].map(telephoneUrl).find(Boolean);
     const whatsAppPhone = row.phone ?? row.phone_2;
     return (
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {callHref ? (
+          <Button asChild size="sm" variant="outline" className="min-h-11">
+            <a
+              href={callHref}
+              data-call-record-id={row.id}
+              data-call-record-type="Lead"
+              data-call-country={row.country ?? undefined}
+              aria-label={`Call ${row.contact_name || row.company_name}`}
+            >
+              <Phone className="size-3.5" /> Call
+            </a>
+          </Button>
+        ) : null}
         {whatsAppPhone ? (
           <a
             href={whatsappUrl(whatsAppPhone)}
