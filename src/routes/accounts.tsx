@@ -1,3 +1,11 @@
+import { RecordDateFilters } from "@/components/crm/record-date-filters";
+import {
+  ALL_RECORD_DATES,
+  matchesRecordDay,
+  recordDay,
+  recordDayLabel,
+  type RecordDateFilter,
+} from "@/lib/crm-record-dates";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
 import { useCrmIdentity } from "@/components/crm/use-crm-identity";
 import { useEffect, useMemo, useState } from "react";
@@ -66,6 +74,7 @@ function AccountsPage() {
   const [view, setView] = useState<ViewMode>("list");
   const { owner } = useOwnerScope();
   const [status, setStatus] = useState<ClientStatusFilter>("all");
+  const [dateFilter, setDateFilter] = useState<RecordDateFilter>(ALL_RECORD_DATES);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [linkedAccount, setLinkedAccount] = useState<Account | null>(null);
   useLinkedCrmRecord("accounts", (account) => {
@@ -73,6 +82,7 @@ function AccountsPage() {
     setSearch("");
     setSystemFilter("all");
     setStatus("all");
+    setDateFilter(ALL_RECORD_DATES);
     setSection("contacts");
     setViewingId(account.id);
   });
@@ -101,9 +111,17 @@ function AccountsPage() {
       ].filter((a) => ownerMatches(owner, contractMap.get(a.id)?.owner_name ?? a.owner_name)),
     [accounts.data, owner, contractMap, linkedAccount],
   );
+  const clientDates = useMemo(
+    () => scoped.map((account) => recordDay(account.onboarded_on)),
+    [scoped],
+  );
+  const datedScope = useMemo(
+    () => scoped.filter((account) => matchesRecordDay(recordDay(account.onboarded_on), dateFilter)),
+    [scoped, dateFilter],
+  );
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return scoped
+    return datedScope
       .filter((a) => {
         const c = contractMap.get(a.id);
         return (
@@ -140,9 +158,10 @@ function AccountsPage() {
           Number(Boolean(contractMap.get(b.id))) - Number(Boolean(contractMap.get(a.id))) ||
           a.name.localeCompare(b.name),
       );
-  }, [scoped, search, status, contractMap, systemFilter, contacts.data]);
+  }, [datedScope, search, status, contractMap, systemFilter, contacts.data]);
   useEffect(() => {
     setPage(1);
+    setDateFilter(ALL_RECORD_DATES);
   }, [owner]);
   const pageCount = Math.max(1, Math.ceil(rows.length / COMPANIES_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
@@ -222,6 +241,16 @@ function AccountsPage() {
             </label>
           </div>
         </details>
+        <RecordDateFilters
+          label="Client conversion"
+          dates={clientDates}
+          value={dateFilter}
+          onChange={(value) => {
+            setDateFilter(value);
+            setPage(1);
+            setViewingId(null);
+          }}
+        />
         <CompanyFilters
           label="Client activity status"
           value={status}
@@ -235,7 +264,8 @@ function AccountsPage() {
           ).map(([value, label]) => ({
             value,
             label,
-            count: scoped.filter((a) => contractMatchesStatus(contractMap.get(a.id), value)).length,
+            count: datedScope.filter((a) => contractMatchesStatus(contractMap.get(a.id), value))
+              .length,
           }))}
           onChange={(value) => {
             setStatus(value);
@@ -305,6 +335,7 @@ function AccountsPage() {
                         BD owner: {contract?.owner_name ?? account.owner_name ?? "Not assigned"}
                       </span>
                       {contract?.recruiter && <span>Recruiter: {contract.recruiter}</span>}
+                      <span>Converted on: {recordDayLabel(recordDay(account.onboarded_on))}</span>
                     </>
                   }
                   actions={

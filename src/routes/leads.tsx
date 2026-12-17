@@ -1,3 +1,11 @@
+import { RecordDateFilters } from "@/components/crm/record-date-filters";
+import {
+  ALL_RECORD_DATES,
+  matchesRecordDay,
+  recordDay,
+  recordDayLabel,
+  type RecordDateFilter,
+} from "@/lib/crm-record-dates";
 import { linkedinUrl, validateLinkedInUrl } from "@/lib/linkedin-url";
 import { notifyCrmEmailOpened } from "@/lib/crm-email-confirmation";
 import {
@@ -378,10 +386,12 @@ function LeadsPage() {
   const [market, setMarket] = useState<LeadMarket>("all");
   const [country, setCountry] = useState("all");
   const [priority, setPriority] = useState("all");
+  const [dateFilter, setDateFilter] = useState<RecordDateFilter>(ALL_RECORD_DATES);
   useEffect(() => {
     setMarket("all");
     setCountry("all");
     setPriority("all");
+    setDateFilter(ALL_RECORD_DATES);
   }, [owner]);
   const runCeipalSync = useServerFn(syncCeipalLeads);
   const runCeipalContactSync = useServerFn(syncCeipalLeadContacts);
@@ -422,11 +432,18 @@ function LeadsPage() {
   );
 
   const activeLeadsQuery = tab === "ceipal" ? ceipalLeads : uploadedLeads;
-  const activeRows = activeLeadsQuery.data ?? [];
-  const visibleRows = activeRows.filter(
+  const leadDates = useMemo(
+    () =>
+      (activeLeadsQuery.data ?? [])
+        .filter((row) => ownerMatches(owner, row.owner_name))
+        .map((row) => recordDay(row.created_at)),
+    [activeLeadsQuery.data, owner],
+  );
+  const visibleRows = (activeLeadsQuery.data ?? []).filter(
     (row) =>
       matchesLeadGeography(row.country, market, country) &&
-      (priority === "all" || (row.priority ?? UNASSIGNED_PRIORITY) === priority),
+      (priority === "all" || (row.priority ?? UNASSIGNED_PRIORITY) === priority) &&
+      (dateFilter === ALL_RECORD_DATES || matchesRecordDay(recordDay(row.created_at), dateFilter)),
   );
   const priorityUpdate = useMutation({
     mutationFn: async ({ id, priority }: { id: string; priority: LeadPriority | null }) => {
@@ -694,11 +711,6 @@ function LeadsPage() {
       render: (row: Lead) => inlineCell(row, "age_or_dob", formatDateOnly(row.age_or_dob)),
     },
     {
-      header: "Date added",
-      render: (row: Lead) =>
-        new Date(row.created_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }),
-    },
-    {
       header: "Lead source",
       render: (row: Lead) => row.source ?? "—",
     },
@@ -839,6 +851,7 @@ function LeadsPage() {
                       </div>
                       <div className="text-xs text-muted-foreground">
                         {inlineCell(row, "designation")}
+                        <p>Date added: {recordDayLabel(recordDay(row.created_at))}</p>
                       </div>
                     </div>
                     <RowActions table="leads" id={row.id} label="Lead" onEdit={() => edit(row)} />
@@ -910,16 +923,24 @@ function LeadsPage() {
             groupBy={leadCompanyKey}
             companyDirectory={{
               quickFilters: (
-                <CompanyFilters
-                  label="Lead priority"
-                  value={priority}
-                  options={[
-                    { value: "all", label: "All priorities" },
-                    ...LEAD_PRIORITIES.map((value) => ({ value, label: value })),
-                    { value: UNASSIGNED_PRIORITY, label: "Not set" },
-                  ]}
-                  onChange={setPriority}
-                />
+                <>
+                  <RecordDateFilters
+                    label="Lead added"
+                    dates={leadDates}
+                    value={dateFilter}
+                    onChange={setDateFilter}
+                  />
+                  <CompanyFilters
+                    label="Lead priority"
+                    value={priority}
+                    options={[
+                      { value: "all", label: "All priorities" },
+                      ...LEAD_PRIORITIES.map((value) => ({ value, label: value })),
+                      { value: UNASSIGNED_PRIORITY, label: "Not set" },
+                    ]}
+                    onChange={setPriority}
+                  />
+                </>
               ),
               card: (contacts) => {
                 const company = contacts[0];
@@ -939,6 +960,10 @@ function LeadsPage() {
                         {owners.join(", ") || "Not assigned"}
                       </span>
                       {company.country ? <span>{leadCountryName(company.country)}</span> : null}
+                      <span>
+                        {contacts.length > 1 ? "Latest lead added" : "Date added"}:{" "}
+                        {recordDayLabel(recordDay(company.created_at))}
+                      </span>
                     </>
                   ),
                 };
@@ -947,7 +972,7 @@ function LeadsPage() {
             }}
             allowCreate={tab !== "ceipal"}
             filterPlacement="toolbar"
-            paginationResetKey={`${market}:${country}:${priority}:${tab}`}
+            paginationResetKey={`${market}:${country}:${priority}:${tab}:${dateFilter.month}:${dateFilter.day}`}
             toolbarFilters={
               <>
                 <div className="flex w-full items-center gap-2 sm:w-auto">

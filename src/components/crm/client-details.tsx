@@ -1,3 +1,4 @@
+import { recordDay, recordDayLabel } from "@/lib/crm-record-dates";
 import { AgreementEditor } from "./agreement-editor";
 import { AGREEMENT_FIELDS, agreementDraft } from "@/lib/agreement-details";
 import { matchesCrmOwner } from "@/lib/crm-owner";
@@ -67,6 +68,9 @@ export function ClientDetails({
       aria-label="Client details"
     >
       <h2 className="pr-6 text-lg font-semibold">{account.name}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Converted on: {recordDayLabel(recordDay(account.onboarded_on))}
+      </p>
       <div className="mt-2">
         <ClientActivityStatus
           status={contract?.activity_status}
