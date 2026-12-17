@@ -1,9 +1,10 @@
+import { getReviewedClientOnboardingMonths } from "@/lib/client-onboarding-months.functions";
 import { RecordDateFilters } from "@/components/crm/record-date-filters";
 import {
   ALL_RECORD_DATES,
   matchesRecordDay,
   recordDay,
-  recordDayLabel,
+  clientOnboardingLabel,
   type RecordDateFilter,
 } from "@/lib/crm-record-dates";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
@@ -66,6 +67,12 @@ function AccountsPage() {
   const [section, setSection] = useState<"overview" | "contract" | "contacts">("contacts");
   const runCeipalSync = useServerFn(syncCeipalClients);
   const accounts = useQuery(accountsQuery());
+  const loadReviewedMonths = useServerFn(getReviewedClientOnboardingMonths);
+  const reviewedMonths = useQuery({
+    queryKey: ["accounts", "reviewed-onboarding-months", member?.id],
+    queryFn: () => loadReviewedMonths(),
+    enabled: Boolean(member),
+  });
   const contacts = useQuery(contactsQuery());
   const contracts = useQuery(clientContractsQuery());
   const [systemFilter, setSystemFilter] = useState("all");
@@ -112,12 +119,15 @@ function AccountsPage() {
     [accounts.data, owner, contractMap, linkedAccount],
   );
   const clientDates = useMemo(
-    () => scoped.map((account) => recordDay(account.onboarded_on)),
-    [scoped],
+    () =>
+      scoped.map(
+        (account) => recordDay(account.onboarded_on) ?? reviewedMonths.data?.[account.id] ?? null,
+      ),
+    [scoped, reviewedMonths.data],
   );
   const datedScope = useMemo(
-    () => scoped.filter((account) => matchesRecordDay(recordDay(account.onboarded_on), dateFilter)),
-    [scoped, dateFilter],
+    () => scoped.filter((_, index) => matchesRecordDay(clientDates[index] ?? null, dateFilter)),
+    [scoped, clientDates, dateFilter],
   );
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -335,7 +345,12 @@ function AccountsPage() {
                         BD owner: {contract?.owner_name ?? account.owner_name ?? "Not assigned"}
                       </span>
                       {contract?.recruiter && <span>Recruiter: {contract.recruiter}</span>}
-                      <span>Converted on: {recordDayLabel(recordDay(account.onboarded_on))}</span>
+                      <span>
+                        {clientOnboardingLabel(
+                          account.onboarded_on,
+                          reviewedMonths.data?.[account.id],
+                        )}
+                      </span>
                     </>
                   }
                   actions={
@@ -355,6 +370,7 @@ function AccountsPage() {
                   key={`${viewing.id}:${section}`}
                   initialSection={section}
                   account={viewing}
+                  reviewedOnboardingMonth={reviewedMonths.data?.[viewing.id]}
                   contract={contractMap.get(viewing.id)}
                   contacts={contacts.data ?? []}
                   onEditAccount={() => editAccount(viewing)}

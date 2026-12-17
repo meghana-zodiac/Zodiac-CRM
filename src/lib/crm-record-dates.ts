@@ -47,3 +47,11 @@ export function recordDayLabel(day: string | null) {
 export function recordMonthLabel(month: string) {
   return monthLabel.format(new Date(`${month}-01`));
 }
+
+export function clientOnboardingLabel(value: string | null, reviewedMonth?: string) {
+  const day = recordDay(value);
+  if (day) return `Converted on: ${recordDayLabel(day)}`;
+  return reviewedMonth
+    ? `Onboarded in: ${recordMonthLabel(reviewedMonth)}`
+    : "Converted on: Not recorded";
+}
