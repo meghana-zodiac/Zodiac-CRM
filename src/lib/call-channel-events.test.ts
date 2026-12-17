@@ -166,6 +166,7 @@ describe("phone number call-method choice", () => {
       "data-call-record-type": "Lead",
     };
     const event = click(attrs);
+    expect(event.defaultPrevented).toBe(false);
     click(attrs);
     await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(choose).not.toHaveBeenCalled();

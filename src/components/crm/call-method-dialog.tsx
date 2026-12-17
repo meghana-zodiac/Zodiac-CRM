@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Phone } from "lucide-react";
 import {
   Dialog,
@@ -9,6 +10,22 @@ import {
 import { WhatsAppCallButton } from "./whatsapp-call-button";
 import type { CallChoice } from "@/lib/call-logging";
 export function CallMethodDialog({ choice, onClose }: { choice: CallChoice; onClose: () => void }) {
+  const optionSelected = useRef(false);
+
+  useEffect(() => {
+    const closeAfterLeaving = () => {
+      if (optionSelected.current && document.visibilityState === "hidden") onClose();
+    };
+
+    document.addEventListener("visibilitychange", closeAfterLeaving);
+    return () => document.removeEventListener("visibilitychange", closeAfterLeaving);
+  }, [onClose]);
+
+  // Keep native links mounted until the browser has handed off to the dialer or WhatsApp.
+  const selectOption = () => {
+    optionSelected.current = true;
+  };
+
   return (
     <Dialog
       open
@@ -30,7 +47,7 @@ export function CallMethodDialog({ choice, onClose }: { choice: CallChoice; onCl
             href={`tel:${choice.phone}`}
             data-crm-call-direct="true"
             className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium text-primary hover:bg-muted"
-            onClick={onClose}
+            onClick={selectOption}
           >
             <Phone className="size-4" />
             Regular phone call
@@ -40,7 +57,7 @@ export function CallMethodDialog({ choice, onClose }: { choice: CallChoice; onCl
             recordId={choice.relatedId}
             recordType={choice.relatedType}
             country={choice.country}
-            onCall={onClose}
+            onCall={selectOption}
           />
         </div>
         <p className="text-xs text-muted-foreground">
