@@ -58,12 +58,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, activityTone } from "@/components/crm/status-pill";
 import { gmailComposeUrl } from "@/lib/contact-links";
 
-function formatElapsed(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
-}
-
 function callDetails(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
@@ -805,18 +799,14 @@ function ContactAction({
 
 function CallActivityDetails({ details }: { details: unknown }) {
   const values = callDetails(details);
-  if (!values) return null;
-  const elapsed = typeof values.elapsed_seconds === "number" ? values.elapsed_seconds : null;
+  if (!values || (typeof values.outcome !== "string" && typeof values.next_action !== "string")) {
+    return null;
+  }
   return (
     <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
       {typeof values.outcome === "string" ? (
         <span className="rounded-full bg-primary/10 px-2 py-1 font-medium text-primary">
           {values.outcome}
-        </span>
-      ) : null}
-      {elapsed !== null ? (
-        <span className="rounded-full bg-muted px-2 py-1 text-muted-foreground">
-          Approx. {formatElapsed(elapsed)}
         </span>
       ) : null}
       {typeof values.next_action === "string" ? (

@@ -5,7 +5,6 @@ import type { Tables } from "@/integrations/supabase/types";
 import { formatDateTime } from "@/lib/crm";
 import { bdTeamMembersQuery } from "@/lib/poa";
 import {
-  callDetails,
   callMatchesUser,
   callUpdatesQuery,
   callUserKey,
@@ -18,19 +17,6 @@ import { CallUpdateDialog } from "./call-update-dialog";
 import { cn } from "@/lib/utils";
 
 export type CallLog = Tables<"call_logs">;
-
-function duration(log: CallLog, activity?: ReviewCall["activity"]) {
-  const actual = log.duration_seconds;
-  const elapsed = callDetails(activity?.service_details ?? null)["elapsed_seconds"];
-  const estimated =
-    actual === null && typeof elapsed === "number" && Number.isFinite(elapsed) && elapsed >= 0;
-  const seconds = actual ?? (estimated ? Math.round(elapsed as number) : null);
-  if (seconds === null) return "—";
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  const value = minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
-  return estimated || log.call_type?.includes("Estimated elapsed") ? `Approx. ${value}` : value;
-}
 
 export function CallLogsPanel() {
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
@@ -190,10 +176,9 @@ export function CallLogsPanel() {
                     {log.call_type ?? "Call"}
                   </span>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-                  <span>Duration: {duration(log, updatesByCall.get(log.id))}</span>
-                  <span className="text-muted-foreground">{formatDateTime(log.created_at)}</span>
-                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {formatDateTime(log.created_at)}
+                </p>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted-foreground">
                   {summary(log.id)}
                 </p>
@@ -213,13 +198,11 @@ export function CallLogsPanel() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  {["CRM user", "Phone", "Type", "Duration", "Logged", "Updates", ""].map(
-                    (label) => (
-                      <th key={label} className="px-4 py-2 font-medium">
-                        {label || <span className="sr-only">Actions</span>}
-                      </th>
-                    ),
-                  )}
+                  {["CRM user", "Phone", "Type", "Logged", "Updates", ""].map((label) => (
+                    <th key={label} className="px-4 py-2 font-medium">
+                      {label || <span className="sr-only">Actions</span>}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -232,9 +215,6 @@ export function CallLogsPanel() {
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{log.phone_number ?? "—"}</td>
                     <td className="px-4 py-3">{log.call_type ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {duration(log, updatesByCall.get(log.id))}
-                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                       {formatDateTime(log.created_at)}
                     </td>
