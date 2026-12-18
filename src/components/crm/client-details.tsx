@@ -1,4 +1,4 @@
-import { recordDay, recordDayLabel } from "@/lib/crm-record-dates";
+import { clientOnboardingLabel } from "@/lib/crm-record-dates";
 import { AgreementEditor } from "./agreement-editor";
 import { AGREEMENT_FIELDS, agreementDraft } from "@/lib/agreement-details";
 import { matchesCrmOwner } from "@/lib/crm-owner";
@@ -42,12 +42,14 @@ export function ClientDetails({
   contacts,
   onEditAccount,
   initialSection = "contacts",
+  reviewedOnboardingMonth,
 }: {
   account: Account;
   contract?: ClientContract | undefined;
   contacts: Contact[];
   onEditAccount: () => void;
   initialSection?: "overview" | "contract" | "contacts";
+  reviewedOnboardingMonth?: string | undefined;
 }) {
   const [editing, setEditing] = useState(false);
   const [addingUpdate, setAddingUpdate] = useState(false);
@@ -69,7 +71,7 @@ export function ClientDetails({
     >
       <h2 className="pr-6 text-lg font-semibold">{account.name}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Converted on: {recordDayLabel(recordDay(account.onboarded_on))}
+        {clientOnboardingLabel(account.onboarded_on, reviewedOnboardingMonth)}
       </p>
       <div className="mt-2">
         <ClientActivityStatus

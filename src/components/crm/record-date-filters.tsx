@@ -17,12 +17,17 @@ export function RecordDateFilters({
   value: RecordDateFilter;
   onChange: (value: RecordDateFilter) => void;
 }) {
-  const days = useMemo(
+  const recordedDates = useMemo(
     () => [...new Set(dates.filter((date): date is string => date !== null))].sort().reverse(),
     [dates],
   );
-  const months = useMemo(() => [...new Set(days.map((day) => day.slice(0, 7)))], [days]);
-  const visibleDays = days.filter((day) => matchesRecordDay(day, { ...value, day: "all" }));
+  const months = useMemo(
+    () => [...new Set(recordedDates.map((date) => date.slice(0, 7)))],
+    [recordedDates],
+  );
+  const visibleDays = recordedDates.filter(
+    (day) => day.length === 10 && matchesRecordDay(day, { ...value, day: "all" }),
+  );
   const monthOptions =
     value.month !== "all" && !months.includes(value.month) ? [value.month, ...months] : months;
   const dayOptions =
