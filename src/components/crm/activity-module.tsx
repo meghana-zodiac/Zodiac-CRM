@@ -78,12 +78,6 @@ function taskContactDetails(value: unknown) {
   return { phones: uniquePhones, emails: uniqueEmails };
 }
 
-function formatElapsed(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
-}
-
 export function ActivityModule({
   type,
   title,
@@ -545,16 +539,14 @@ export function ActivityModule({
                       {activity.notes ? (
                         <p className="mt-1.5 text-xs text-muted-foreground">{activity.notes}</p>
                       ) : null}
-                      {details ? (
+                      {details &&
+                      (typeof details.outcome === "string" ||
+                        typeof details.next_action === "string" ||
+                        typeof details.priority === "string") ? (
                         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
                           {typeof details.outcome === "string" ? (
                             <span className="rounded-full bg-primary/10 px-2 py-1 font-medium text-primary">
                               {details.outcome}
-                            </span>
-                          ) : null}
-                          {typeof details.elapsed_seconds === "number" ? (
-                            <span className="rounded-full bg-muted px-2 py-1 text-muted-foreground">
-                              Approx. {formatElapsed(details.elapsed_seconds)}
                             </span>
                           ) : null}
                           {typeof details.next_action === "string" ? (
