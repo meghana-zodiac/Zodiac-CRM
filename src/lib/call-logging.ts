@@ -195,14 +195,3 @@ export function installCallLogging(callbacks: {
     window.removeEventListener("focus", reviewOnReturn);
   };
 }
-
-/** Persist elapsed time even when the user closes the call update form. */
-export async function saveCallReturn(attempt: CallLogAttempt, returnedAt: number) {
-  await attempt.save();
-  const { error } = await supabase.rpc("record_crm_call_return", {
-    p_call_id: attempt.id,
-    p_left_at: new Date(attempt.leftAppAt ?? attempt.startedAt).toISOString(),
-    p_returned_at: new Date(returnedAt).toISOString(),
-  });
-  if (error) throw new Error(error.message);
-}
