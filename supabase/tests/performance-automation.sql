@@ -4,7 +4,7 @@ grant select on automation_members to authenticated;
 insert into public.crm_devices(user_id,device_label,device_type,token_hash,approved_by,expires_at) select id,'Transactional automation regression','other',encode(extensions.digest(device_token,'sha256'),'hex'),(select id from automation_members where access_role='primary_admin' limit 1),now()+interval '15 minutes' from automation_members;
 create function pg_temp.metric(who text,on_date date,field_name text) returns integer language sql security invoker as $$select coalesce((select (metrics->>field_name)::int from public.performance_auto_counts(on_date,on_date) where owner_name=who and event_date=on_date),0)$$;
 
-do $test$ declare m record; d date:=(now() at time zone 'Asia/Kolkata')::date-1; today date:=d+1; a uuid; duplicate_a uuid; l uuid; l2 uuid; cid uuid; review_case record; review_count integer:=0; other_a uuid; other_l uuid; manual_meeting uuid; converted uuid; again uuid; proposal_before int; onboarding_before int; leads_before int; vc_before int; calls_before int; connected_before int; follow_before int; rejected boolean; start_ts timestamptz; event jsonb; company text:='AUTOMATION TEST '||gen_random_uuid()::text; begin
+do $test$ declare m record; d date:=(now() at time zone 'Asia/Kolkata')::date-1; today date:=d+1; a uuid; duplicate_a uuid; l uuid; l2 uuid; cid uuid; unanswered_cid uuid; followup_cid uuid; other_a uuid; other_l uuid; manual_meeting uuid; converted uuid; again uuid; proposal_before int; onboarding_before int; leads_before int; vc_before int; calls_before int; connected_before int; follow_before int; rejected boolean; start_ts timestamptz; event jsonb; company text:='AUTOMATION TEST '||gen_random_uuid()::text; begin
  -- A different owner's records must never become visible through any automation path.
  insert into public.accounts(name,owner_name) values(company||' OTHER','debarati d') returning id into other_a;
  insert into public.leads(company_name,owner_name,performance_imported) values(company||' OTHER','debarati d',true) returning id into other_l;
@@ -30,50 +30,22 @@ do $test$ declare m record; d date:=(now() at time zone 'Asia/Kolkata')::date-1;
  if converted<>again or not exists(select 1 from public.contacts where account_id=converted and 'secondary@example.invalid'=any(email_addresses)) or (select count(*) from public.contacts where account_id=converted)<>2 then raise exception 'Conversion did not reuse company and group both HR contacts';end if;
  if pg_temp.metric(m.display_name,d,'clients_onboarded')<>onboarding_before+2 then raise exception 'Retry conversion duplicated onboarding';end if;
  insert into public.call_logs(phone_number,rep_name,call_type) values('0000000000',m.display_name,'Call Initiated · Mobile') returning id into cid;
+ insert into public.call_logs(phone_number,rep_name,call_type) values('0000000001',m.display_name,'Call Initiated · Mobile') returning id into unanswered_cid;
+ if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+2 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before then raise exception 'A dialler launch without an outcome counted as connected';end if;
  insert into public.activities(activity_type,title,owner_name,status,service_details)
- values('Call','Untouched defaults and elapsed estimate',m.display_name,'Completed',
-        jsonb_build_object('call_log_id',cid,'outcome','','is_follow_up',false,'next_action','Call Again','priority','Medium','elapsed_seconds',120));
- if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+1 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before then raise exception 'Untouched form defaults or elapsed time counted as connected';end if;
- for review_case in
-   select * from (values
-     ('Outcome', null::text, '{"outcome":"Interested"}'::jsonb),
-     ('Notes', 'Discussion recorded', '{}'::jsonb),
-     ('Follow-up checkbox', null, '{"is_follow_up":true}'::jsonb),
-     ('Next action', null, '{"next_action":"Send Proposal"}'::jsonb),
-     ('Priority', null, '{"priority":"High"}'::jsonb),
-     ('Follow-up date', null, '{"follow_up_at":"2026-12-19T04:30:00Z"}'::jsonb)
-   ) as fields(label, notes, details)
- loop
-   insert into public.call_logs(phone_number,rep_name,call_type) values('0000000001',m.display_name,'Call Initiated · Mobile') returning id into cid;
-   insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
-   values('Call',review_case.label,m.display_name,'Completed',review_case.notes,jsonb_build_object('call_log_id',cid)||review_case.details);
-   review_count:=review_count+1;
-   if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+review_count then raise exception 'Saved call update did not count: %',review_case.label;end if;
- end loop;
+ values('Call','Unanswered test',m.display_name,'Completed',jsonb_build_object('call_log_id',unanswered_cid,'outcome','No Response','is_follow_up',true));
+ if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before then raise exception 'An unanswered call counted as connected';end if;
+ insert into public.activities(activity_type,title,owner_name,status,service_details)
+ values('Call','Answered test',m.display_name,'Completed',jsonb_build_object('call_log_id',cid,'outcome','Interested','is_follow_up',true)),
+       ('Call','Duplicate update test',m.display_name,'Completed',jsonb_build_object('call_log_id',cid,'outcome','Connected','is_follow_up',true));
+ if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+2 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+1 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'Answered call was missed or connected totals were duplicated';end if;
+ insert into public.call_logs(phone_number,rep_name,call_type) values('0000000002',m.display_name,'Call Initiated · Mobile') returning id into followup_cid;
  insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
- values('Call','Duplicate saved update',m.display_name,'Completed','More notes',jsonb_build_object('call_log_id',cid));
- insert into public.call_logs(phone_number,rep_name,call_type) values('0000000002',m.display_name,'Call Initiated · Mobile') returning id into cid;
- insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
- values('Call','No response with updates',m.display_name,'Completed','Tried to call',
-        jsonb_build_object('call_log_id',cid,'outcome','No Response','next_action','Send Email','is_follow_up',true)),
-       ('Call','Additional notes for no response',m.display_name,'Completed','Try again later',
-        jsonb_build_object('call_log_id',cid));
- if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+6 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'A saved No Response counted as connected';end if;
+ values('Call','Notes without a saved outcome',m.display_name,'Completed','Try again tomorrow',jsonb_build_object('call_log_id',followup_cid,'next_action','Send Email','is_follow_up',true));
  insert into public.activities(activity_type,title,owner_name,status,due_date,service_details)
- values('Task','Follow-up for a No Response call',m.display_name,'Pending',now()+interval '1 day',
-        jsonb_build_object('source','Call follow-up','call_log_id',cid));
- if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+6 then raise exception 'Follow-up task overrode No Response';end if;
- insert into public.call_logs(phone_number,rep_name,call_type) values('0000000003',m.display_name,'Call Initiated · Mobile') returning id into cid;
- insert into public.activities(activity_type,title,owner_name,status,due_date,service_details)
- values('Task','Follow-up edited in Tasks',m.display_name,'Pending',now()+interval '1 day',
-        jsonb_build_object('source','Call follow-up','call_log_id',cid)),
-       ('Task','Independent lead follow-up',m.display_name,'Pending',now()+interval '1 day',
-        jsonb_build_object('source','CRM note follow-up'));
- if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+7 then raise exception 'An explicitly linked follow-up task did not count';end if;
- insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
- values('Call','Saved update for same follow-up call',m.display_name,'Completed','Follow-up discussed',
-        jsonb_build_object('call_log_id',cid));
- if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+9 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+7 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'Saved call updates were duplicated or started calls changed';end if;
+ values('Task','Follow-up without a saved call outcome',m.display_name,'Pending',now()+interval '1 day',
+        jsonb_build_object('source','Call follow-up','call_log_id',followup_cid));
+ if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+3 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+1 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'A follow-up or notes alone counted as connected';end if;
  start_ts:=(d::text||'T10:00:00+05:30')::timestamptz;
  insert into public.activities(activity_type,title,owner_name,status,due_date,related_to_type,related_to_id,meeting_mode) values('Meeting','Manual matching meeting',m.display_name,'Completed',start_ts,'Client',a,'virtual') returning id into manual_meeting;
  event:=jsonb_build_object('event_id','test-event','status','confirmed','title','Calendar matching meeting','starts_at',start_ts,'ends_at',start_ts+interval '1 hour','related_type','Client','related_id',a,'mode','virtual','updated','revision1','existing_activity_id',manual_meeting);
