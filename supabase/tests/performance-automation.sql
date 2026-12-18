@@ -36,7 +36,7 @@ do $test$ declare m record; d date:=(now() at time zone 'Asia/Kolkata')::date-1;
  if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+1 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before then raise exception 'Untouched form defaults or elapsed time counted as connected';end if;
  for review_case in
    select * from (values
-     ('Outcome', null::text, '{"outcome":"No Response"}'::jsonb),
+     ('Outcome', null::text, '{"outcome":"Interested"}'::jsonb),
      ('Notes', 'Discussion recorded', '{}'::jsonb),
      ('Follow-up checkbox', null, '{"is_follow_up":true}'::jsonb),
      ('Next action', null, '{"next_action":"Send Proposal"}'::jsonb),
@@ -52,7 +52,14 @@ do $test$ declare m record; d date:=(now() at time zone 'Asia/Kolkata')::date-1;
  end loop;
  insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
  values('Call','Duplicate saved update',m.display_name,'Completed','More notes',jsonb_build_object('call_log_id',cid));
- if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+7 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+6 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'Saved call updates were duplicated or started calls changed';end if;
+ insert into public.call_logs(phone_number,rep_name,call_type) values('0000000002',m.display_name,'Call Initiated · Mobile') returning id into cid;
+ insert into public.activities(activity_type,title,owner_name,status,notes,service_details)
+ values('Call','No response with updates',m.display_name,'Completed','Tried to call',
+        jsonb_build_object('call_log_id',cid,'outcome','No Response','next_action','Send Email','is_follow_up',true)),
+       ('Call','Additional notes for no response',m.display_name,'Completed','Try again later',
+        jsonb_build_object('call_log_id',cid));
+ if pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+6 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'A saved No Response counted as connected';end if;
+ if pg_temp.metric(m.display_name,today,'calls_made')<>calls_before+8 or pg_temp.metric(m.display_name,today,'calls_connected')<>connected_before+6 or pg_temp.metric(m.display_name,today,'follow_up_calls_connected')<>follow_before+1 then raise exception 'Saved call updates were duplicated or started calls changed';end if;
  start_ts:=(d::text||'T10:00:00+05:30')::timestamptz;
  insert into public.activities(activity_type,title,owner_name,status,due_date,related_to_type,related_to_id,meeting_mode) values('Meeting','Manual matching meeting',m.display_name,'Completed',start_ts,'Client',a,'virtual') returning id into manual_meeting;
  event:=jsonb_build_object('event_id','test-event','status','confirmed','title','Calendar matching meeting','starts_at',start_ts,'ends_at',start_ts+interval '1 hour','related_type','Client','related_id',a,'mode','virtual','updated','revision1','existing_activity_id',manual_meeting);
