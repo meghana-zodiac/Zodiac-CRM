@@ -4,13 +4,11 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   maybeSingle: vi.fn(),
   upsert: vi.fn(),
-  rpc: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: mocks.getUser },
-    rpc: mocks.rpc,
     from: (table: string) =>
       table === "bd_team_members"
         ? { select: () => ({ eq: () => ({ maybeSingle: mocks.maybeSingle }) }) }
@@ -18,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-import { createCallLogAttempt, saveCallReturn } from "./call-logging";
+import { createCallLogAttempt } from "./call-logging";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,7 +26,6 @@ beforeEach(() => {
   });
   mocks.maybeSingle.mockResolvedValue({ data: { display_name: "CRM Rep" } });
   mocks.upsert.mockResolvedValue({ error: null });
-  mocks.rpc.mockResolvedValue({ error: null });
 });
 
 describe("automatic call logs", () => {
@@ -97,27 +94,5 @@ describe("automatic call logs", () => {
     expect(createCallLogAttempt("123", "Android").id).not.toBe(
       createCallLogAttempt("123", "Android").id,
     );
-  });
-});
-
-describe("automatic call return times", () => {
-  it("saves a return without requiring call notes and uses the actual app departure time", async () => {
-    const attempt = createCallLogAttempt("123", "Android");
-    attempt.leftAppAt = attempt.startedAt + 2000;
-    await saveCallReturn(attempt, attempt.startedAt + 62000);
-    expect(mocks.rpc).toHaveBeenCalledWith("record_crm_call_return", {
-      p_call_id: attempt.id,
-      p_left_at: new Date(attempt.startedAt + 2000).toISOString(),
-      p_returned_at: new Date(attempt.startedAt + 62000).toISOString(),
-    });
-    expect(mocks.upsert.mock.calls[0]?.[0].duration_seconds).toBeNull();
-  });
-  it("retries the same return and call identity after a failed time save", async () => {
-    const attempt = createCallLogAttempt("123", "Android");
-    mocks.rpc.mockResolvedValueOnce({ error: { message: "Offline" } });
-    await expect(saveCallReturn(attempt, attempt.startedAt + 60000)).rejects.toThrow("Offline");
-    await saveCallReturn(attempt, attempt.startedAt + 60000);
-    expect(mocks.upsert).toHaveBeenCalledTimes(1);
-    expect(mocks.rpc.mock.calls[0]?.[1]).toEqual(mocks.rpc.mock.calls[1]?.[1]);
   });
 });

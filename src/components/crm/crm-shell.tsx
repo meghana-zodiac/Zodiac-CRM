@@ -1,7 +1,6 @@
 import { CallMethodDialog } from "./call-method-dialog";
 import type { CallChoice } from "@/lib/call-logging";
 import { EmailSentConfirmation } from "./email-sent-confirmation";
-import { saveCallReturn } from "@/lib/call-logging";
 import { CallDraftRecovery } from "./call-draft-recovery";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -330,26 +329,7 @@ export function CrmShell({
       onChoose: setCallChoice,
       onSaved,
       onError,
-      onReturn: async (attempt, returnedAt) => {
-        try {
-          await saveCallReturn(attempt, returnedAt);
-          void queryClient.invalidateQueries({ queryKey: ["call-log-updates"] });
-        } catch {
-          toast.error("Call time could not be saved. Tap Retry to save the estimate.", {
-            duration: Infinity,
-            action: {
-              label: "Retry",
-              onClick: () => {
-                void saveCallReturn(attempt, returnedAt).then(
-                  () => {
-                    void queryClient.invalidateQueries({ queryKey: ["call-log-updates"] });
-                  },
-                  () => toast.error("Could not save call time. Please try again."),
-                );
-              },
-            },
-          });
-        }
+      onReturn: (attempt, returnedAt) => {
         setReviewCall({
           id: attempt.id,
           phone: attempt.phone,
