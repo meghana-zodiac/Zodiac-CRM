@@ -1,11 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
-const state = vi.hoisted(() => ({ admin: false, owner: "all", error: false, idlePending: false }));
+const state = vi.hoisted(() => ({
+  admin: false,
+  owner: "all",
+  error: false,
+  idlePending: false,
+  nk: false,
+}));
 vi.mock("./use-crm-identity", () => ({
   useCrmIdentity: () => ({
     isAdmin: state.admin,
     isLoading: false,
-    member: { display_name: state.admin ? "Meghana M" : "Edward D" },
+    member: state.nk
+      ? { id: "16a4f554-2fa1-4f01-9302-f189b4d3f497", display_name: "Nuzhat K" }
+      : {
+          id: state.admin ? "admin" : "edward",
+          display_name: state.admin ? "Meghana M" : "Edward D",
+        },
   }),
 }));
 vi.mock("./owner-filter", () => ({ useOwnerScope: () => ({ owner: state.owner }) }));
@@ -84,10 +95,12 @@ vi.mock("@tanstack/react-query", () => ({
     };
   },
 }));
+import { CrmDisplayNameProvider } from "./crm-display-name";
 import { ReportsAnalyticsModule } from "./reports-analytics-module";
 describe("Reports and Analytics screens", () => {
   beforeEach(() => {
     state.admin = false;
+    state.nk = false;
     state.owner = "all";
     state.error = false;
     state.idlePending = false;
@@ -115,6 +128,19 @@ describe("Reports and Analytics screens", () => {
     expect(html).toContain("Nuzhat K");
     expect(html).not.toContain("Edward D");
     expect(html).not.toContain("Meghana M");
+  });
+  it("shows NK in her report while retaining the saved reporting identity", () => {
+    state.nk = true;
+    const html = renderToStaticMarkup(
+      <CrmDisplayNameProvider>
+        <ReportsAnalyticsModule view="reports" />
+      </CrmDisplayNameProvider>,
+    );
+    expect(html).toContain(">NK<");
+    expect(html).toContain("Your summary");
+    expect(html).toContain("9,999");
+    expect(html).not.toContain("Nuzhat K");
+    expect(html).not.toContain("Edward D");
   });
   it("does not display successful-looking figures or enable export after a source failure", () => {
     state.error = true;

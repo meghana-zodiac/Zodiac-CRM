@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckSquare, MapPin, PhoneCall, Plus, Users, Video } from "lucide-react";
@@ -182,7 +183,7 @@ export function ScheduleDrawer({
               {isAdmin &&
                 approvedNames.map((owner) => (
                   <button key={owner} className={chip(rep === owner)} onClick={() => setRep(owner)}>
-                    {owner}
+                    <CrmName name={owner} />
                   </button>
                 ))}
             </div>
@@ -242,7 +243,7 @@ export function ScheduleDrawer({
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{item.title}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatDateTime(item.due_date)} · {item.owner_name}
+                              {formatDateTime(item.due_date)} · <CrmName name={item.owner_name} />
                             </p>
                           </div>
                           <Badge variant="secondary" className="shrink-0 text-[10px]">

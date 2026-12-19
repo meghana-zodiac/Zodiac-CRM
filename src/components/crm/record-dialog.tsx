@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { validateLinkedInUrl } from "@/lib/linkedin-url";
 import { useServerFn } from "@tanstack/react-start";
 import { parseLeadLocally } from "@/lib/lead-local-parser";
@@ -190,11 +191,12 @@ export function RecordDialog({
   preparePayload?: (payload: Record<string, unknown>) => Record<string, unknown>;
 }) {
   const queryClient = useQueryClient();
+  const displayName = useCrmDisplayName();
   const teamMembers = useQuery({ ...bdTeamMembersQuery(), enabled: open });
   const effectiveFields = useMemo(() => {
     const ownerOptions = (teamMembers.data ?? [])
       .filter((member) => member.active && member.access_status === "approved")
-      .map((member) => ({ value: member.display_name, label: member.display_name }));
+      .map((member) => ({ value: member.display_name, label: displayName(member.display_name) }));
     return fields.map((field) =>
       field.name === "owner_name"
         ? {
@@ -204,7 +206,7 @@ export function RecordDialog({
           }
         : field,
     );
-  }, [fields, teamMembers.data]);
+  }, [displayName, fields, teamMembers.data]);
   const [values, setValues] = useState<Values>({});
   const [clientCreationId, setClientCreationId] = useState(() => crypto.randomUUID());
   const [clientContacts, setClientContacts] = useState<ClientContactDraft[]>([]);
@@ -683,7 +685,10 @@ export function RecordDialog({
                 {values[field.name] &&
                 !(field.options ?? []).some((option) => option.value === values[field.name]) ? (
                   <SelectItem value={values[field.name]!} disabled>
-                    {values[field.name]} (saved previously)
+                    {field.name === "owner_name"
+                      ? displayName(values[field.name]!)
+                      : values[field.name]}{" "}
+                    (saved previously)
                   </SelectItem>
                 ) : null}
                 {(field.options ?? []).map((option) => (

@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { recordDay, recordDayLabel } from "@/lib/crm-record-dates";
 import { AgreementEditor } from "./agreement-editor";
 import { AGREEMENT_FIELDS, agreementDraft } from "@/lib/agreement-details";
@@ -103,7 +104,9 @@ export function ClientDetails({
         </TabsContent>
         <TabsContent value="overview">
           <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-            <Detail label="BD owner">{owner}</Detail>
+            <Detail label="BD owner">
+              <CrmName name={owner} />
+            </Detail>
             <Detail label="Priority">{account.priority}</Detail>
             <Detail label="Company / shared emails" full>
               {account.email_addresses?.join("\n")}

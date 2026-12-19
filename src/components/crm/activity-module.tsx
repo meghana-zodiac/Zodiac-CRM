@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { telephoneUrl } from "@/lib/phone-links";
 import { TaskDetailsSheet } from "./task-details-sheet";
 import { useLinkedActivity } from "./use-linked-activity";
@@ -498,7 +499,8 @@ export function ActivityModule({
                         ) : null}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDateTime(activity.due_date)} · {activity.owner_name ?? "Unassigned"}
+                        {formatDateTime(activity.due_date)} ·{" "}
+                        <CrmName name={activity.owner_name ?? "Unassigned"} />
                         {activity.related_to_type ? ` · ${activity.related_to_type}` : ""}
                       </p>
                       {activity.related_to_id && relatedLabels.get(activity.related_to_id) ? (

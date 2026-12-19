@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function RecordDetailsSheet<T extends { id: string }>({
   onClose: () => void;
   onEdit?: (record: T) => void;
 }) {
+  const displayName = useCrmDisplayName();
   const visibleFields = fields.filter((field) => field.type !== "hidden");
 
   return (
@@ -78,10 +80,17 @@ export function RecordDetailsSheet<T extends { id: string }>({
                     {field.label}
                   </dt>
                   <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
-                    {displayValue(
-                      nestedValue(record as Record<string, unknown>, field.name),
-                      field,
-                    )}
+                    {field.name === "owner_name"
+                      ? displayName(
+                          displayValue(
+                            nestedValue(record as Record<string, unknown>, field.name),
+                            field,
+                          ),
+                        )
+                      : displayValue(
+                          nestedValue(record as Record<string, unknown>, field.name),
+                          field,
+                        )}
                   </dd>
                 </div>
               ))}

@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -228,7 +229,7 @@ export function ReportsAnalyticsModule({ view }: { view: "reports" | "analytics"
           </>
         )}
         <p className="pb-2 text-sm text-muted-foreground">
-          {scope} · {period.start} to {period.end}
+          <CrmName name={scope} /> · {period.start} to {period.end}
         </p>
       </div>
       {period.error ? (
@@ -274,7 +275,9 @@ export function ReportsAnalyticsModule({ view }: { view: "reports" | "analytics"
                 <div className="space-y-3 p-3 md:hidden">
                   {team.map((r) => (
                     <article key={r.name} className="rounded-lg border border-border p-3">
-                      <h3 className="font-semibold">{r.name}</h3>
+                      <h3 className="font-semibold">
+                        <CrmName name={r.name} />
+                      </h3>
                       <dl className="mt-3 grid grid-cols-2 gap-3">
                         {REPORT_METRICS.map(([key, label]) => (
                           <div key={key}>
@@ -301,7 +304,9 @@ export function ReportsAnalyticsModule({ view }: { view: "reports" | "analytics"
                     <tbody>
                       {team.map((r) => (
                         <tr key={r.name} className="border-t border-border">
-                          <td className="px-4 py-3 font-medium">{r.name}</td>
+                          <td className="px-4 py-3 font-medium">
+                            <CrmName name={r.name} />
+                          </td>
                           {REPORT_METRICS.map(([key]) => (
                             <td key={key} className="px-3 py-3 text-right tabular-nums">
                               {number(r[key])}

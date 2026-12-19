@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { RecordDateFilters } from "@/components/crm/record-date-filters";
 import {
   ALL_RECORD_DATES,
@@ -380,6 +381,7 @@ async function fetchLeadsByOrigin(origin: LeadOrigin) {
 }
 
 function LeadsPage() {
+  const displayName = useCrmDisplayName();
   const { isAdmin } = useCrmIdentity();
   const queryClient = useQueryClient();
   const { owner } = useOwnerScope();
@@ -721,7 +723,7 @@ function LeadsPage() {
     },
     {
       header: "Owner",
-      render: (row: Lead) => row.owner_name ?? "—",
+      render: (row: Lead) => displayName(row.owner_name ?? "—"),
     },
   ];
 
@@ -958,7 +960,8 @@ function LeadsPage() {
                     <>
                       <span>
                         {owners.length > 1 ? "BD owners" : "BD owner"}:{" "}
-                        {owners.join(", ") || "Not assigned"}
+                        {[...new Set(owners.map((owner) => displayName(owner ?? "")))].join(", ") ||
+                          "Not assigned"}
                       </span>
                       {company.country ? <span>{leadCountryName(company.country)}</span> : null}
                       <span>

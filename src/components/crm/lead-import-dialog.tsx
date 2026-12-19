@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { linkedinUrl } from "@/lib/linkedin-url";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -720,7 +721,9 @@ export function LeadImportDialog({
                         <td className="px-3 py-2">{row.source ?? "—"}</td>
                         <td className="px-3 py-2">{row.priority ?? "Not set"}</td>
                         <td className="px-3 py-2">{row.estimated_value ?? "—"}</td>
-                        <td className="px-3 py-2">{row.owner_name ?? "—"}</td>
+                        <td className="px-3 py-2">
+                          <CrmName name={row.owner_name ?? "—"} />
+                        </td>
                         <td className="max-w-56 truncate px-3 py-2">{row.notes ?? "—"}</td>
                         <td
                           className={

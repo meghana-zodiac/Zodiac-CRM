@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { linkedinUrl } from "@/lib/linkedin-url";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { searchApolloContacts, type ApolloProspect } from "@/lib/apollo.function
 type Target = "contacts" | "leads";
 
 export function ApolloProspector({ target }: { target: Target }) {
+  const displayName = useCrmDisplayName();
   const runSearch = useServerFn(searchApolloContacts);
   const queryClient = useQueryClient();
   const teamMembers = useQuery(bdTeamMembersQuery());
@@ -79,7 +81,7 @@ export function ApolloProspector({ target }: { target: Target }) {
       }
       setSaved((prev) => [...prev, prospect.apolloId]);
       toast.success(
-        `${prospect.name} saved to ${target === "contacts" ? "Client Contacts" : "Corporate Leads"} for ${owner}`,
+        `${prospect.name} saved to ${target === "contacts" ? "Client Contacts" : "Corporate Leads"} for ${displayName(owner)}`,
       );
     } catch (error) {
       toast.error((error as Error).message);
@@ -113,7 +115,7 @@ export function ApolloProspector({ target }: { target: Target }) {
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {rep}
+                  {displayName(rep)}
                 </button>
               ))}
             </div>

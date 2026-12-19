@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useLinkedActivity } from "./use-linked-activity";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -283,7 +284,9 @@ export function MeetingsModule() {
                           : "Type not set"}
                     </p>
                     {identity.isAdmin && (
-                      <p className="mt-1 text-xs text-muted-foreground">{a.owner_name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <CrmName name={a.owner_name} />
+                      </p>
                     )}
                   </div>
                   <span className="text-sm font-medium">{meetingOutcome(a)}</span>

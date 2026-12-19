@@ -1,3 +1,4 @@
+import { CrmDisplayNameProvider } from "@/components/crm/crm-display-name";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -268,12 +269,14 @@ function RootComponent() {
           Checking your session…
         </main>
       ) : isSignedIn && accessStatus === "approved" && deviceApproved ? (
-        <OwnerScopeProvider>
-          <CrmShell isAdmin={isAdmin}>
-            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
-          </CrmShell>
-        </OwnerScopeProvider>
+        <CrmDisplayNameProvider>
+          <OwnerScopeProvider>
+            <CrmShell isAdmin={isAdmin}>
+              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+              <Outlet />
+            </CrmShell>
+          </OwnerScopeProvider>
+        </CrmDisplayNameProvider>
       ) : isSignedIn && accessStatus === "approved" && deviceRequired ? (
         <DeviceRegistration onApproved={() => setDeviceApproved(true)} />
       ) : isSignedIn && accessStatus ? (
