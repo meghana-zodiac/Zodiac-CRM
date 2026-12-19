@@ -4,6 +4,7 @@ import { parseClientGroups } from "./client-group-paste";
 import { CALL_STATUSES } from "./call-status";
 import { extractLeadProseClauses } from "./lead-prose-clauses";
 import { linkedinUrl } from "./linkedin-url";
+import { routeNamedLeadPhones } from "./lead-named-phones";
 
 const aliases: Record<string, keyof ExtractedLead> = {
   company: "company_name",
@@ -535,12 +536,19 @@ export function parseLeadLocally(raw: string): LeadExtraction {
   if (!raw.trim()) return { leads: [], warnings: ["Paste some lead information first."] };
   if (raw.length > 12000)
     return { leads: [], warnings: ["Split the text into selections of up to 12,000 characters."] };
+  if (raw.includes("\t")) return parseLeadBlocks(raw);
+  const routed = routeNamedLeadPhones(raw, (label) => Boolean(aliases[key(label)]));
+  const parsed = parseLeadBlocks(routed.text);
+  return { leads: parsed.leads, warnings: [...new Set([...parsed.warnings, ...routed.warnings])] };
+}
+
+function parseLeadBlocks(raw: string): LeadExtraction {
   const companyStarts = [
     ...raw.matchAll(/^(?:company(?: name)?|organisation|organization|client name)\s*:/gim),
   ];
   if (companyStarts.length > 1) {
     const results = companyStarts.map((entry, i) =>
-      parseLeadLocally(raw.slice(entry.index, companyStarts[i + 1]?.index)),
+      parseLeadBlocks(raw.slice(entry.index, companyStarts[i + 1]?.index)),
     );
     const leads = results.flatMap((item) => item.leads);
     return {

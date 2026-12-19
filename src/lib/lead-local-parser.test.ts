@@ -201,6 +201,77 @@ describe("local lead extraction", () => {
     });
     expect(result.warnings.join(" ")).toContain("inferred");
   });
+  it("keeps the exact mixed-contact sample's named mobiles with the right people", () => {
+    const result = parseLeadLocally(
+      "Company: Cedarline Packaging Pvt Ltd\nLocation: Pune\nName: Rhea Menon\nDesignation: Talent Acquisition Manager\nAarav mobile: +91 90000 10042\nEmail: rhea@cedarline.example\nNotes: Rhea asked for a fee proposal on Monday.\nName: Aarav Rao\nDesignation: Procurement Manager\nRhea mobile: +91 90000 10041\nEmail: aarav@cedarline.example\nNotes: Aarav asked for a call after 4 pm.",
+    );
+    expect(result.leads).toHaveLength(2);
+    expect(result.leads[0]).toMatchObject({
+      contact_name: "Rhea Menon",
+      designation: "Talent Acquisition Manager",
+      email: "rhea@cedarline.example",
+      phone: "+91 90000 10041",
+      notes: "Rhea asked for a fee proposal on Monday.",
+    });
+    expect(result.leads[1]).toMatchObject({
+      contact_name: "Aarav Rao",
+      designation: "Procurement Manager",
+      email: "aarav@cedarline.example",
+      phone: "+91 90000 10042",
+      notes: "Aarav asked for a call after 4 pm.",
+    });
+    expect(result.warnings).not.toContainEqual(expect.stringMatching(/contact unclear/));
+  });
+
+  it("flags unknown first names and ambiguous first names without assigning their numbers", () => {
+    const result = parseLeadLocally(
+      [
+        "Company: Cedarline Packaging Pvt Ltd",
+        "Name: Rhea Menon",
+        "Rhea mobile: +91 90000 10041",
+        "Unlisted mobile: +91 90000 10042",
+        "Phone: +91 90000 10042",
+        "Unlisted Person: +91 90000 10044",
+        "Name: Rhea Rao",
+        "Mobile: +91 90000 10043 (Rhea Rao)",
+        "Phone 2 (Rhea Rao): +91 90000 10045",
+      ].join("\n"),
+    );
+    expect(result.leads[0]).not.toHaveProperty("phone");
+    expect(result.leads[0]).not.toHaveProperty("phone_2");
+    expect(result.leads[1]).toMatchObject({
+      contact_name: "Rhea Rao",
+      phone: "+91 90000 10043",
+      phone_2: "+91 90000 10045",
+    });
+    expect(result.warnings).toContain(
+      "Review phone number (contact unclear): Rhea mobile: +91 90000 10041",
+    );
+    expect(result.warnings).toContain(
+      "Review phone number (contact unclear): Unlisted mobile: +91 90000 10042",
+    );
+    expect(result.warnings).toContain(
+      "Review phone number (contact unclear): Unlisted Person: +91 90000 10044",
+    );
+  });
+
+  it("leaves a number unassigned when it is explicitly attributed to two people", () => {
+    const result = parseLeadLocally(
+      [
+        "Company: Cedarline Packaging Pvt Ltd",
+        "Name: Rhea Menon",
+        "Rhea mobile: +91 90000 10041",
+        "Name: Aarav Rao",
+        "Aarav mobile: +91 90000 10041",
+      ].join("\n"),
+    );
+    expect(result.leads[0]).not.toHaveProperty("phone");
+    expect(result.leads[1]).not.toHaveProperty("phone");
+    expect(result.warnings.filter((warning) => warning.includes("contact unclear"))).toHaveLength(
+      2,
+    );
+  });
+
   it("keeps labelled contacts and their phone/email channels separate", () => {
     const result = parseLeadLocally(
       "Company: Aurora Labs\nName: Priya Shah\nPhone: 9000010001\nEmail: priya@example.com\n\nName: Rohan Mehta\nPhone: 9000010002\nEmail: rohan@example.com",
