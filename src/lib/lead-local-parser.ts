@@ -3,6 +3,7 @@ import { parseLeadPasteDetailed } from "./lead-smart-paste";
 import { parseClientGroups } from "./client-group-paste";
 import { CALL_STATUSES } from "./call-status";
 import { extractLeadProseClauses } from "./lead-prose-clauses";
+import { linkedinUrl } from "./linkedin-url";
 
 const aliases: Record<string, keyof ExtractedLead> = {
   company: "company_name",
@@ -30,6 +31,9 @@ const aliases: Record<string, keyof ExtractedLead> = {
   "email 2": "email_2",
   "secondary email": "email_2",
   "alternate email": "email_2",
+  linkedin: "linkedin_url",
+  "linkedin url": "linkedin_url",
+  "linkedin profile": "linkedin_url",
   phone: "phone",
   mobile: "phone",
   "phone 1": "phone",
@@ -42,6 +46,7 @@ const aliases: Record<string, keyof ExtractedLead> = {
   board: "landline",
   priority: "priority",
   "call status": "call_status",
+  "call outcome": "call_status",
   dob: "age_or_dob",
   "date of birth": "age_or_dob",
   "age or dob": "age_or_dob",
@@ -56,6 +61,11 @@ const aliases: Record<string, keyof ExtractedLead> = {
 };
 const key = (value: string) =>
   value.toLowerCase().replace(/[_-]/g, " ").replace(/\s+/g, " ").trim();
+const urlToken = /(?:https?:\/\/|www\.|\blinkedin\.com\/)[^\s<>,;|]+/gi;
+const alternatePhoneLabel =
+  /\b(?:phone\s*2|mobile\s*2|(?:alt(?:ernate)?|secondary)(?: number| phone| mobile)?)\s*:?\s*$/i;
+const noteText =
+  /\b(?:follow[ -]?up|reconnect|call (?:back|again|next|on|after|in)|(?:second|next) call|try again|discuss(?:ed|ion)|needs?|requirements?|requested|asked|(?:met|spoke) at|send (?:the |a )?(?:proposal|quote|email))\b/i;
 const emails = (text: string) => [
   ...new Set(text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []),
 ];
@@ -144,8 +154,63 @@ function amount(raw: string): string | undefined {
   return Number.isFinite(result) && result >= 0 ? String(result) : undefined;
 }
 
+type LeadCandidates = Partial<Record<keyof ExtractedLead, string | undefined>>;
+
+function reviewLeadFragments(chunks: string[], lead: LeadCandidates) {
+  const notes: string[] = [];
+  const review: string[] = [];
+  const comparable = (value: string) =>
+    value
+      .trim()
+      .replace(/[.!?]+$/, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+  const mapped = Object.values(lead).flatMap((value) => (value ? [comparable(value)] : []));
+  const mappedPhones = [lead.phone, lead.phone_2, lead.landline].map((value) =>
+    value?.replace(/\D/g, ""),
+  );
+  for (const chunk of chunks) {
+    const labelled = /^([^:]{1,40}):\s*(.+)$/.exec(chunk);
+    const field = labelled && aliases[key(labelled[1]!)];
+    if (field === "notes") {
+      notes.push(labelled![2]!.trim());
+      continue;
+    }
+    const fragments = field
+      ? [chunk]
+      : chunk.split(/(?<!\b(?:Pvt|Ltd|Inc|Mr|Ms|Dr))(?<=[.!?])\s+(?=[A-Z])/i);
+    for (const fragment of fragments) {
+      const value = (field ? labelled![2]! : fragment).trim();
+      if (!value) continue;
+      const plainPhone = value.replace(
+        /^(?:(?:mobile|phone(?: number)?|landline|office|alt(?:ernate)?(?: number| phone| mobile)?|secondary(?: phone| number)?)\s*:?\s*)/i,
+        "",
+      );
+      if (
+        mapped.includes(comparable(value)) ||
+        (lead.linkedin_url && linkedinUrl(value) === lead.linkedin_url) ||
+        (/^\+?[\d ()\t.-]+$/.test(plainPhone) &&
+          mappedPhones.includes(plainPhone.replace(/\D/g, ""))) ||
+        (field === "age_or_dob" && birthDate(value) === lead.age_or_dob && lead.age_or_dob) ||
+        (field === "estimated_value" &&
+          amount(value) === lead.estimated_value &&
+          lead.estimated_value)
+      )
+        continue;
+      if (
+        !field &&
+        (!labelled || /^(?:please|follow[ -]?up|reconnect|call back)\b/i.test(fragment)) &&
+        noteText.test(fragment)
+      )
+        notes.push(fragment);
+      else review.push(fragment);
+    }
+  }
+  return { notes: [...new Set(notes)].join("\n"), review: [...new Set(review)] };
+}
+
 function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
-  const lead: Partial<Record<keyof ExtractedLead, string | undefined>> = {};
+  const lead: LeadCandidates = {};
   const warnings: string[] = [];
   const fragments = raw
     .split(/\s+\/\s+|\r?\n|\s*\|\s*|;/)
@@ -210,7 +275,10 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   for (const [i, fragment] of chunks.entries()) {
     const labelled = /^([^:]{1,40}):\s*(.+)$/.exec(fragment);
     const field = labelled && aliases[key(labelled[1]!)];
-    if (field && !["email", "email_2", "phone", "phone_2", "landline"].includes(field)) {
+    if (
+      field &&
+      !["email", "email_2", "phone", "phone_2", "landline", "linkedin_url", "notes"].includes(field)
+    ) {
       lead[field] = labelled![2]!.trim();
       consumed.add(i);
     }
@@ -299,7 +367,19 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
       "Name and company were inferred from the order of the fragments. Please verify them.",
     );
   }
-  const allEmails = emails(raw);
+  const withoutUrls = raw.replace(urlToken, " ");
+  const profileLinks = [
+    ...new Set(
+      [...raw.matchAll(urlToken)].flatMap((match) => {
+        const profile = linkedinUrl(match[0].replace(/[.!?)]+$/, ""));
+        return profile && /^\/(?:in|pub)\//i.test(new URL(profile).pathname) ? [profile] : [];
+      }),
+    ),
+  ];
+  if (profileLinks.length === 1) lead.linkedin_url = profileLinks[0];
+  else if (profileLinks.length > 1)
+    warnings.push("Several LinkedIn profiles were found. Choose the correct profile manually.");
+  const allEmails = emails(withoutUrls);
   const alternateEmail =
     /(?:email\s*2|alt(?:ernate)?\s*(?:e?mail)?|secondary\s*(?:e?mail)?)\s*:?\s*(?:is\s+)?([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i.exec(
       raw,
@@ -310,7 +390,9 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   lead.email = allEmails.find((email) => email.toLowerCase() !== alternateEmail?.toLowerCase());
   lead.email_2 = alternateEmail ?? allEmails[1];
   if (allEmails.length > 2)
-    warnings.push("More than two emails were found. Extra emails remain in Notes.");
+    warnings.push(
+      "More than two emails were found. Check the extra addresses in the original paste.",
+    );
   const dob =
     /\b(?:dob|born|date of birth)\s*:?\s*(?:(?:is|on|was)\s+)?(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+,?\s+\d{4})\b/i.exec(
       raw,
@@ -327,7 +409,7 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
     /₹\s*\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr|lakhs?|lacs?|k)?/i.exec(raw)?.[0] ??
     lead.estimated_value;
   if (budget) lead.estimated_value = amount(budget);
-  const withoutDatesAndMoney = raw
+  const withoutDatesAndMoney = withoutUrls
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, " ")
     .replace(/\b(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})\b/g, " ")
     .replace(/(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\.\d+)?/gi, " ");
@@ -352,21 +434,23 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   const landline =
     explicitLandline ??
     unique.find(
-      (entry) =>
-        /^0\d{9,11}$/.test(entry.digits) &&
-        !/\b(?:alt(?:ernate)?(?: number| phone)?|phone\s*2)\s*:?\s*$/i.test(entry.prefix),
+      (entry) => /^0\d{9,11}$/.test(entry.digits) && !alternatePhoneLabel.test(entry.prefix),
     );
   if (landline) lead.landline = landline.value;
   const rest = unique.filter((entry) => entry !== landline);
+  const explicitSecondary = rest.find((entry) => alternatePhoneLabel.test(entry.prefix));
+  const primaryOptions = rest.filter((entry) => entry !== explicitSecondary);
   const primary =
-    rest.find((entry) => /\b(?:mobile|phone\s*1)\s*:?\s*$/i.test(entry.prefix)) ??
-    rest.find((entry) => /^(?:91)?[6-9]\d{9}$/.test(entry.digits)) ??
-    rest[0];
+    primaryOptions.find((entry) => /\b(?:mobile|phone\s*1)\s*:?\s*$/i.test(entry.prefix)) ??
+    primaryOptions.find((entry) => /^(?:91)?[6-9]\d{9}$/.test(entry.digits)) ??
+    primaryOptions[0];
   if (primary) lead.phone = primary.value;
-  const secondary = rest.find((entry) => entry !== primary);
+  const secondary = explicitSecondary ?? rest.find((entry) => entry !== primary);
   if (secondary) lead.phone_2 = secondary.value;
   if (unique.length > 3)
-    warnings.push("More than three phone numbers were found. Extra numbers remain in Notes.");
+    warnings.push(
+      "More than three phone numbers were found. Check the extra numbers in the original paste.",
+    );
   const priority =
     /\b(?:priority\s*:?\s*(hot|warm|cold|high|medium|low)|(hot|warm|cold|high|medium|low)[\s-]+priority)\b/i.exec(
       raw,
@@ -399,13 +483,12 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
   }
   if (!lead.source) {
     if (/\b(?:summit|webinar|conference|exhibition)\b/i.test(raw)) lead.source = "Event";
-    else if (/\blinkedin\b/i.test(raw)) lead.source = "LinkedIn Outreach";
+    else if (/\b(?:(?:via|through|from|on)\s+linkedin|linkedin outreach)\b/i.test(withoutUrls))
+      lead.source = "LinkedIn Outreach";
     else if (/\breferr(?:al|ed)\b/i.test(raw)) lead.source = "Referral";
     else if (/\bnaukri\b/i.test(raw)) lead.source = "Naukri Resdex";
     else if (/\bcold call\b/i.test(raw)) lead.source = "Cold Call";
   }
-  // Retain the complete source, including requirements and uncertain follow-ups.
-  lead.notes = raw.trim();
   if (!lead.company_name && (chunks.length <= 1 || /\b(?:is|works|based|located)\b/i.test(raw))) {
     const basic = parseLeadPasteDetailed(raw);
     for (const field of ["company_name", "contact_name"] as const)
@@ -429,12 +512,16 @@ function single(raw: string): { lead: ExtractedLead; warnings: string[] } {
       "landline",
       "email",
       "email_2",
+      "linkedin_url",
     ] as const)
       delete lead[field];
     warnings.push(
-      "Contact channels were left unassigned because the person is uncertain. They are retained in Notes.",
+      "Contact channels were left unassigned because the person is uncertain. Check the original paste.",
     );
   }
+  const { notes, review } = reviewLeadFragments(chunks, lead);
+  if (notes) lead.notes = notes;
+  warnings.push(...review.map((fragment) => `Review: ${fragment}`));
   return {
     lead: Object.fromEntries(
       Object.entries(lead).filter(([, value]) => Boolean(value)),
@@ -481,7 +568,11 @@ export function parseLeadLocally(raw: string): LeadExtraction {
             line
               .split("\t")
               .map((cell, i) =>
-                headers[i] ? `${headers[i]!.replace(/_/g, " ")}: ${cell}` : `Notes: ${cell}`,
+                headers[i]
+                  ? `${headers[i]!.replace(/_/g, " ")}: ${cell}`
+                  : cell.trim()
+                    ? `Unmapped column: ${cell}`
+                    : "",
               )
               .join("\n"),
           );
@@ -515,7 +606,7 @@ export function parseLeadLocally(raw: string): LeadExtraction {
           designation: contact.title,
           ...single(`Phone: ${contact.phone}\nLandline: ${contact.landline}\n${contact.emails}`)
             .lead,
-          notes: group.notes || raw,
+          ...(group.notes ? { notes: group.notes } : {}),
         })),
       );
       return {
@@ -533,18 +624,27 @@ export function parseLeadLocally(raw: string): LeadExtraction {
   const names = [...raw.matchAll(/^(?:contact(?: name| person)?|name)\s*:/gim)];
   if (names.length > 1) {
     const prefix = raw.slice(0, names[0]!.index);
-    const shared = single(prefix).lead;
+    const shared = single(prefix);
     const blocks = names.map((entry, i) => raw.slice(entry.index, names[i + 1]?.index));
     const sharedText = (["company_name", "city", "country", "industry"] as const)
-      .filter((field) => shared[field])
-      .map((field) => `${field.replace(/_/g, " ")}: ${shared[field]}`)
+      .filter((field) => shared.lead[field])
+      .map((field) => `${field.replace(/_/g, " ")}: ${shared.lead[field]}`)
       .join("\n");
     const results = blocks.map((block) => single(sharedText + "\n" + block));
     return {
-      leads: results.slice(0, 20).map((item, i) => ({ ...item.lead, notes: prefix + blocks[i] })),
+      leads: results.slice(0, 20).map((item) => item.lead),
       warnings: [
         ...new Set([
           ...results.flatMap((item) => item.warnings),
+          ...shared.warnings,
+          ...[
+            shared.lead.phone,
+            shared.lead.phone_2,
+            shared.lead.landline,
+            shared.lead.email,
+            shared.lead.email_2,
+            shared.lead.notes,
+          ].flatMap((value) => (value ? [`Shared details to review: ${value}`] : [])),
           "Several contacts found. Choose one; contacts are never merged automatically.",
           ...(results.length > 20
             ? ["Only the first 20 contacts are shown. Paste the remaining contacts separately."]

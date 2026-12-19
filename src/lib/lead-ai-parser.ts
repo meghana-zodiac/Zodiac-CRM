@@ -21,7 +21,9 @@ export const LEAD_AI_FIELDS = [
   "estimated_value",
   "notes",
 ] as const;
-export type ExtractedLead = Partial<Record<(typeof LEAD_AI_FIELDS)[number], string>>;
+export type ExtractedLead = Partial<
+  Record<(typeof LEAD_AI_FIELDS)[number] | "linkedin_url", string>
+>;
 const value = z.string().max(4000).nullable().optional();
 const numericPhone = z.union([value, z.number().int().nonnegative().safe()]);
 const lead = z
