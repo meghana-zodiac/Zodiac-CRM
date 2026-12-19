@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { LinkedInLink } from "@/components/crm/linkedin-link";
 import { whatsappNumber } from "@/lib/phone-links";
 import { useLinkedCrmRecord } from "@/components/crm/use-linked-crm-record";
@@ -84,6 +85,7 @@ export const Route = createFileRoute("/contacts")({
 });
 
 function ContactsPage() {
+  const displayName = useCrmDisplayName();
   const contacts = useQuery(contactsQuery());
   const accounts = useQuery(accountsQuery());
   const activities = useQuery(activitiesQuery());
@@ -442,7 +444,7 @@ function ContactsPage() {
                               <LinkedInLink value={contact.linkedin_url} />
                             </td>
                             <td className="px-3 py-2.5 text-muted-foreground">
-                              {contact.owner_name ?? "—"}
+                              {displayName(contact.owner_name ?? "—")}
                             </td>
                             <td className="px-3 py-2.5 text-muted-foreground">
                               {formatDate(contact.last_activity_date)}
@@ -599,7 +601,11 @@ function ContactsPage() {
                       <ContactDetail
                         icon={UserRound}
                         label="Owner"
-                        value={openContact.owner_name}
+                        value={
+                          openContact.owner_name
+                            ? displayName(openContact.owner_name)
+                            : openContact.owner_name
+                        }
                       />
                       <ContactDetail
                         icon={CalendarDays}

@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -139,7 +140,8 @@ export function EodModule() {
             </StatusPill>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {employeeName} · Activity figures are prepared automatically from CRM records.
+            <CrmName name={employeeName} /> · Activity figures are prepared automatically from CRM
+            records.
           </p>
         </div>
         <div className="w-full sm:w-48">

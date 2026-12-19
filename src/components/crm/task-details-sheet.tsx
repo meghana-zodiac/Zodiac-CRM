@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,10 +37,11 @@ function text(value: unknown) {
   return String(value);
 }
 export function TaskDetailsBody({ task, linkedLabel }: { task: Activity; linkedLabel: string }) {
+  const displayName = useCrmDisplayName();
   const fields = [
     ["Status", task.status],
     ["Due date", task.due_date ? formatDateTime(task.due_date) : "No date set"],
-    ["Owner", task.owner_name],
+    ["Owner", displayName(task.owner_name ?? "—")],
     ["Priority", task.priority],
     ...(task.reminder_at ? [["Reminder", formatDateTime(task.reminder_at)]] : []),
     ...(task.related_to_id ? [["Company / contact", linkedLabel]] : []),

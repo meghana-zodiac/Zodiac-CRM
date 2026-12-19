@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { matchesCrmOwner } from "@/lib/crm-owner";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -111,7 +112,7 @@ export function GlobalOwnerTabs({
                 : "text-muted-foreground hover:bg-background hover:text-foreground",
             )}
           >
-            {option === "all" ? "All Members" : option}
+            {option === "all" ? "All Members" : <CrmName name={option} />}
           </button>
         ))}
       </div>
@@ -167,7 +168,7 @@ export function OwnerFilter({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {option === "all" ? "All" : option}
+            {option === "all" ? "All" : <CrmName name={option} />}
           </button>
         ))}
       </div>

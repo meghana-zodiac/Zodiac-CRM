@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -118,7 +119,11 @@ export function HomePage() {
       <header>
         <h1 className="text-xl font-semibold">
           {greeting}
-          {identity.member ? `, ${identity.member.display_name}` : ""}
+          {identity.member ? (
+            <>
+              , <CrmName name={identity.member.display_name} />
+            </>
+          ) : null}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Today’s work and follow-ups · {today}

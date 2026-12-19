@@ -4,13 +4,14 @@ const state = vi.hoisted(() => ({
   admin: false,
   owner: "all",
   error: false,
+  member: { id: "edward", display_name: "Edward D" },
   queries: [] as { queryKey: string[]; enabled?: boolean }[],
 }));
 vi.mock("@/components/crm/use-crm-identity", () => ({
   useCrmIdentity: () => ({
     isAdmin: state.admin,
     isLoading: false,
-    member: { display_name: state.admin ? "Meghana M" : "Edward D" },
+    member: state.admin ? { id: "admin", display_name: "Meghana M" } : state.member,
   }),
 }));
 vi.mock("@/components/crm/owner-filter", () => ({
@@ -74,10 +75,12 @@ vi.mock("@tanstack/react-query", () => ({
   },
 }));
 import { HomePage } from "./index";
+import { CrmDisplayNameProvider, CrmName } from "@/components/crm/crm-display-name";
 beforeEach(() => {
   state.admin = false;
   state.owner = "all";
   state.error = false;
+  state.member = { id: "edward", display_name: "Edward D" };
   state.queries = [];
 });
 describe("Simplified Home", () => {
@@ -106,6 +109,43 @@ describe("Simplified Home", () => {
       "Nuzhat K",
     );
   });
+  it("uses NK in the signed-in account's greeting without changing query scope", () => {
+    state.member = { id: "16a4f554-2fa1-4f01-9302-f189b4d3f497", display_name: "Nuzhat K" };
+    const html = renderToStaticMarkup(
+      <CrmDisplayNameProvider>
+        <HomePage />
+        <span>
+          <CrmName name="Nuzhat Khan" />
+        </span>
+        <span>
+          <CrmName name="Edward D" />
+        </span>
+      </CrmDisplayNameProvider>,
+    );
+    expect(html).toMatch(/Good (morning|afternoon|evening), NK/);
+    expect(html).toContain("<span>NK</span>");
+    expect(html).toContain("<span>Edward D</span>");
+    expect(state.queries.find((q) => q.queryKey[1] === "home-counts")?.queryKey[2]).toBe(
+      "Nuzhat K",
+    );
+  });
+
+  it("shows the original names to a different viewer even on the Nuzhat filter", () => {
+    state.admin = true;
+    state.owner = "Nuzhat K";
+    const html = renderToStaticMarkup(
+      <CrmDisplayNameProvider>
+        <HomePage />
+        <span>
+          <CrmName name="Nuzhat Khan" />
+        </span>
+      </CrmDisplayNameProvider>,
+    );
+    expect(html).toContain("<span>Nuzhat Khan</span>");
+    expect(html).toContain("Nuzhat K");
+    expect(html).not.toContain(">NK<");
+  });
+
   it("shows a failed read clearly instead of presenting zero work", () => {
     state.error = true;
     const html = renderToStaticMarkup(<HomePage />);

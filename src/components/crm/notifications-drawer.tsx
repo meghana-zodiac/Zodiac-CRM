@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -62,6 +63,7 @@ function activityHref(type: string): Notification["href"] {
 
 /** Derives the live notification feed from leads and activities. */
 export function useNotifications(enabled = true) {
+  const displayName = useCrmDisplayName();
   const [now, setNow] = useState(() => Date.now());
   const currentMember = useQuery({
     queryKey: ["notification-current-member"],
@@ -146,7 +148,7 @@ export function useNotifications(enabled = true) {
       out.push({
         id: `lead-${lead.id}`,
         kind: "lead",
-        title: `New lead assigned to ${lead.owner_name ?? "the team"}`,
+        title: `New lead assigned to ${displayName(lead.owner_name ?? "the team")}`,
         detail: `${lead.company_name}${lead.service_interest ? ` · ${lead.service_interest}` : ""}`,
         timestamp: lead.created_at,
         tone: "default",
@@ -208,7 +210,7 @@ export function useNotifications(enabled = true) {
               : reminderReached
                 ? `Reminder: ${activity.title}`
                 : `${activity.activity_type} due now`,
-          detail: `${activity.title} · ${activity.owner_name ?? "Unassigned"}`,
+          detail: `${activity.title} · ${displayName(activity.owner_name ?? "Unassigned")}`,
           timestamp: notificationDate,
           tone: overdue ? "danger" : "warning",
           href: activityHref(activity.activity_type),
@@ -226,7 +228,7 @@ export function useNotifications(enabled = true) {
           id: `act-${activity.id}`,
           kind: "activity",
           title: "Meeting logged",
-          detail: `${activity.title} · ${activity.owner_name ?? "Unassigned"}`,
+          detail: `${activity.title} · ${displayName(activity.owner_name ?? "Unassigned")}`,
           timestamp: activity.due_date,
           tone: "default",
           href: "/meetings",
@@ -238,7 +240,7 @@ export function useNotifications(enabled = true) {
     return out
       .filter((item) => !cleared.includes(item.id))
       .sort((a, b) => new Date(b.timestamp ?? 0).getTime() - new Date(a.timestamp ?? 0).getTime());
-  }, [leads.data, activities.data, cleared, currentMember.data, now]);
+  }, [leads.data, activities.data, cleared, currentMember.data, displayName, now]);
 
   const unread = items.filter((item) => !read.includes(item.id));
 

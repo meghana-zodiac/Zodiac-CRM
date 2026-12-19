@@ -1,3 +1,4 @@
+import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ export function SearchResults({
   close: () => void;
   requestId: string;
 }) {
+  const displayName = useCrmDisplayName();
   return (
     <div className="space-y-4">
       {(["Lead", "Client", "Contact"] as const).map((kind) => {
@@ -50,7 +52,7 @@ export function SearchResults({
                   >
                     <p className="break-words text-sm font-medium">{r.title}</p>
                     <p className="mt-1 break-words text-xs text-muted-foreground">
-                      {[r.subtitle, r.owner_name].filter(Boolean).join(" · ")}
+                      {[r.subtitle, displayName(r.owner_name ?? "")].filter(Boolean).join(" · ")}
                     </p>
                   </Link>
                 </li>

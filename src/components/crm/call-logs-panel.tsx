@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -132,7 +133,7 @@ export function CallLogsPanel() {
                     : "border-border bg-background text-muted-foreground hover:text-foreground",
                 )}
               >
-                {user.name} <span className="ml-1 opacity-75">{user.count}</span>
+                <CrmName name={user.name} /> <span className="ml-1 opacity-75">{user.count}</span>
               </button>
             );
           })}
@@ -169,7 +170,7 @@ export function CallLogsPanel() {
                       {log.phone_number ?? "Unknown number"}
                     </p>
                     <span className="mt-1 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                      {log.rep_name ?? "Unassigned"}
+                      <CrmName name={log.rep_name ?? "Unassigned"} />
                     </span>
                   </div>
                   <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium">
@@ -210,7 +211,7 @@ export function CallLogsPanel() {
                   <tr key={log.id} className="border-t border-border">
                     <td className="px-4 py-3">
                       <span className="whitespace-nowrap rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                        {log.rep_name ?? "Unassigned"}
+                        <CrmName name={log.rep_name ?? "Unassigned"} />
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{log.phone_number ?? "—"}</td>

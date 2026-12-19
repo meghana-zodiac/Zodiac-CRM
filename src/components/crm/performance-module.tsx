@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import {
   dailyPeriod,
   performanceMetric,
@@ -329,7 +330,9 @@ export function DailyPerformanceModule() {
     <div className="space-y-5 p-3 sm:p-6">
       <Heading team={false} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm font-medium">{owner || "All BD members"}</p>
+        <p className="text-sm font-medium">
+          <CrmName name={owner || "All BD members"} />
+        </p>
         <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
           <label className="space-y-1 text-sm">
             <span className="block text-muted-foreground">Period</span>
@@ -418,7 +421,7 @@ export function DailyPerformanceModule() {
       ) : (
         <p className="text-sm text-muted-foreground">
           {period.start}
-          {!singleDay && ` to ${period.end}`} · {owner || "All BD members"}
+          {!singleDay && ` to ${period.end}`} · <CrmName name={owner || "All BD members"} />
         </p>
       )}
       {!owner && people.isAdmin && (
@@ -565,7 +568,9 @@ export function DailyPerformanceModule() {
                       {day.date}
                     </button>
                   </td>
-                  <td className={td}>{day.owner}</td>
+                  <td className={td}>
+                    <CrmName name={day.owner} />
+                  </td>
                   {[
                     "calls_made",
                     "clients_called",
@@ -607,7 +612,8 @@ export function DailyPerformanceModule() {
           {people.isAdmin && (
             <p className="text-xs text-muted-foreground">
               This calendar connection belongs to your signed-in account (
-              {people.member?.display_name}), independently of the executive selected above.
+              <CrmName name={people.member?.display_name} />
+              ), independently of the executive selected above.
             </p>
           )}
           <CalendarPerformance date={period.start} />
@@ -632,7 +638,7 @@ export function DailyPerformanceModule() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {owner} · {entryDate}
+              <CrmName name={owner} /> · {entryDate}
             </DialogTitle>
             <DialogDescription>
               Update achievements and remarks. Targets are managed by admins.
@@ -912,7 +918,9 @@ export function TeamPerformanceModule() {
                 const mine = rows.filter((r) => r.team_member === n);
                 return (
                   <tr key={n}>
-                    <td className={td}>{n}</td>
+                    <td className={td}>
+                      <CrmName name={n} />
+                    </td>
                     <td className={td}>
                       {number(monthlyClientTotal(mine, dailyRows, n, bounds.start, bounds.end))} /{" "}
                       {number(sumRecorded(mine, "clients_acquired_target"))}
@@ -1010,7 +1018,9 @@ export function TeamPerformanceModule() {
                     ) : (
                       <span className="font-medium">{c.name}</span>
                     )}
-                    <p className="text-xs text-muted-foreground">{c.owner}</p>
+                    <p className="text-xs text-muted-foreground">
+                      <CrmName name={c.owner} />
+                    </p>
                   </td>
                   <td className={td}>{c.industry}</td>
                   <td className={td}>{c.stage}</td>
@@ -1054,7 +1064,7 @@ export function TeamPerformanceModule() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {editOwner} · {month}
+              <CrmName name={editOwner} /> · {month}
             </DialogTitle>
             <DialogDescription>
               Update the selected month's totals. Earlier history remains available.

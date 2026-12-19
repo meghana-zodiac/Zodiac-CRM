@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Save, Target, Users } from "lucide-react";
@@ -178,7 +179,9 @@ function DailyGrid({
     <section className="overflow-hidden rounded-lg border border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold">{member} · Daily POA</h2>
+          <h2 className="text-sm font-semibold">
+            <CrmName name={member} /> · Daily POA
+          </h2>
           <p className="text-xs text-muted-foreground">
             Enter targets and achievements directly into the grid. Save each completed row.
           </p>
@@ -636,7 +639,7 @@ function TargetEditor({
         <Target className="mt-0.5 size-5 text-primary" />
         <div>
           <h2 className="font-semibold">
-            {member} · {month}
+            <CrmName name={member} /> · {month}
           </h2>
           <p className="text-sm text-muted-foreground">
             These targets power the monthly, YTD and team achievement calculations.
@@ -884,7 +887,9 @@ export function PoaModule() {
             className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm font-medium sm:flex-none"
           >
             {options.map((item) => (
-              <option key={item}>{item}</option>
+              <option key={item} value={item}>
+                <CrmName name={item} />
+              </option>
             ))}
           </select>
           <Button

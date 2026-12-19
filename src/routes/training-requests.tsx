@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -222,7 +223,9 @@ function TrainingRequestsPage() {
                       <td className="px-3 py-2.5">
                         <StatusPill tone={trainingTone(row.status)}>{row.status}</StatusPill>
                       </td>
-                      <td className="px-3 py-2.5 text-muted-foreground">{row.owner_name ?? "—"}</td>
+                      <td className="px-3 py-2.5 text-muted-foreground">
+                        <CrmName name={row.owner_name ?? "—"} />
+                      </td>
                       <td className="px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
                         <RowActions
                           table="training_requests"

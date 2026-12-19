@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { RecordDateFilters } from "@/components/crm/record-date-filters";
 import {
   ALL_RECORD_DATES,
@@ -332,7 +333,10 @@ function AccountsPage() {
                   metadata={
                     <>
                       <span>
-                        BD owner: {contract?.owner_name ?? account.owner_name ?? "Not assigned"}
+                        BD owner:{" "}
+                        <CrmName
+                          name={contract?.owner_name ?? account.owner_name ?? "Not assigned"}
+                        />
                       </span>
                       {contract?.recruiter && <span>Recruiter: {contract.recruiter}</span>}
                       <span>Converted on: {recordDayLabel(recordDay(account.onboarded_on))}</span>

@@ -1,3 +1,4 @@
+import { CrmName } from "@/components/crm/crm-display-name";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -168,7 +169,7 @@ export function CalendarPerformance({
         <div>
           <h2 className="font-medium">Your Google Calendar</h2>
           <p className="text-xs text-muted-foreground">
-            {identity.member?.display_name} · client meetings only
+            <CrmName name={identity.member?.display_name} /> · client meetings only
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
