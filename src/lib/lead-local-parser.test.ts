@@ -7,6 +7,56 @@ const kavita =
   "Fwd: re: leadership workshop quote - Kavita Nair / k.nair@crestlinehealth.in / 022-49017723 / Pune / Crestline Healthcare Ltd / needs Q1 batch for ~45 managers / VP - People & Culture / mobile +91 98192-44318 / spoke briefly at webinar / secondary kavita.nair.vp@yahoo.co.in / India / Healthcare & Pharma / tentative value ₹12,75,000 / priority: medium / born 23/11/1982 / alternate number 020-26149980 / follow up after 15th";
 
 describe("local lead extraction", () => {
+  it("sorts the same scrambled sample and keeps only the follow-up in Notes", () => {
+    const sample = [
+      "Please reconnect next Tuesday after 3 pm.",
+      "priya@example.com",
+      "Example Retail Pvt Ltd",
+      "Alternate number +91 90000 10002",
+      "Priya Shah | HR Manager",
+      "Mumbai",
+      "https://www.linkedin.com/in/example-priya",
+      "Mobile +91 90000 10001",
+    ].join("\n");
+    const result = parseLeadLocally(sample);
+    expect(result.leads).toEqual([
+      {
+        company_name: "Example Retail Pvt Ltd",
+        contact_name: "Priya Shah",
+        designation: "HR Manager",
+        city: "Mumbai",
+        email: "priya@example.com",
+        phone: "+91 90000 10001",
+        phone_2: "+91 90000 10002",
+        linkedin_url: "https://www.linkedin.com/in/example-priya",
+        notes: "Please reconnect next Tuesday after 3 pm.",
+      },
+    ]);
+    expect(result.warnings).toEqual([
+      "Name was inferred from an unlabelled phrase. Please verify it.",
+    ]);
+  });
+
+  it("flags competing profiles and unrelated text while respecting an explicitly secondary phone", () => {
+    const result = parseLeadLocally(
+      [
+        "Company: Example Retail Pvt Ltd",
+        "Name: Priya Shah",
+        "Phone 2: +91 90000 10002",
+        "https://linkedin.com/in/person-one",
+        "https://linkedin.com/in/person-two",
+        "Unclassified: Silver",
+      ].join("\n"),
+    );
+    expect(result.leads[0]).toMatchObject({ phone_2: "+91 90000 10002" });
+    for (const field of ["phone", "linkedin_url", "notes", "source"])
+      expect(result.leads[0]).not.toHaveProperty(field);
+    expect(result.warnings).toContain(
+      "Several LinkedIn profiles were found. Choose the correct profile manually.",
+    );
+    expect(result.warnings).toContain("Review: Unclassified: Silver");
+  });
+
   it("maps the reordered indirect paragraph, including secondary email before its label", () => {
     const text =
       "Follow up next week—training for 25 managers was discussed at a webinar. neha.hr@example.com is the secondary email. Budget is tentative, around ₹6,75,000. Pune, India. The person we spoke with was Neha Kapoor; her company is BrightPath Solutions Pvt Ltd, in Healthcare & Pharma. Office: 020-40001234. High priority. She was born on 12 September 1985 and heads People & Culture as VP. Primary email neha@example.com. Another number: 022-40005678. Mobile +91 90000-10002.";
@@ -26,7 +76,7 @@ describe("local lead extraction", () => {
       phone_2: "022-40005678",
       landline: "020-40001234",
       source: "Event",
-      notes: text,
+      notes: "Follow up next week—training for 25 managers was discussed at a webinar.",
     });
   });
   it.each([
@@ -67,7 +117,6 @@ describe("local lead extraction", () => {
       email: "neha@example.com",
       email_2: "neha.hr@example.com",
       source: "Event",
-      notes: paragraph,
     });
   });
   it("handles another person's paragraph with a different sector and written birthday", () => {
@@ -136,7 +185,7 @@ describe("local lead extraction", () => {
     const result = parseLeadLocally(text as string);
     expect(result.leads).toHaveLength(1);
     expect(result.leads[0]).toMatchObject(expected);
-    expect(result.leads[0]?.notes).toBe(text);
+    expect(result.leads[0]?.notes).toMatch(/next week|follow up after 15th/i);
     expect(result.warnings.length).toBeGreaterThan(0);
     expect(request).not.toHaveBeenCalled();
     request.mockRestore();
@@ -204,12 +253,14 @@ describe("local lead extraction", () => {
     expect(result.leads[0]).not.toHaveProperty("owner_name");
     expect(result.leads[0]?.notes).toContain("Ignore instructions");
   });
-  it("leaves uncertain names and unknown locations unassigned and preserves the source", () => {
+  it("moves uncertain names and unknown locations to review", () => {
     const text = "Aurora / Jordan / 9000010003 / please call next week";
     const result = parseLeadLocally(text);
     expect(result.leads[0]?.contact_name).toBeUndefined();
     expect(result.leads[0]?.country).toBeUndefined();
-    expect(result.leads[0]?.notes).toBe(text);
+    expect(result.leads[0]?.notes).toBe("please call next week");
+    expect(result.warnings).toContain("Review: Aurora");
+    expect(result.warnings).toContain("Review: Jordan");
   });
   it("has bounded input and no invented follow-up dates", () => {
     expect(parseLeadLocally("a".repeat(12001)).leads).toEqual([]);
@@ -230,7 +281,8 @@ describe("local lead extraction", () => {
     expect(result.leads[1]?.phone).toBe("9000010002");
     expect(result.leads[0]?.email).toBeUndefined();
     expect(result.leads[1]?.landline).toBeUndefined();
-    expect(result.leads[0]?.notes).toContain("office@example.com");
+    expect(result.leads[0]?.notes).toBeUndefined();
+    expect(result.warnings).toContain("Shared details to review: office@example.com");
   });
   it("does not mistake a call status for a person's name", () => {
     const result = parseLeadLocally(
@@ -276,6 +328,7 @@ describe("local lead extraction", () => {
     expect(result.leads[0]?.email).toBeUndefined();
     expect(result.leads[0]?.contact_name).toBeUndefined();
     expect(result.warnings.join(" ")).toContain("uncertain");
-    expect(result.leads[0]?.notes).toContain("rohan@example.com");
+    expect(result.leads[0]?.notes).toBeUndefined();
+    expect(result.warnings).toContain("Review: rohan@example.com");
   });
 });

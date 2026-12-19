@@ -425,7 +425,7 @@ export function RecordDialog({
       confidence: {},
       unclassified: [
         method === "local"
-          ? "Detected locally. Check each field before saving; the original text is retained in Notes."
+          ? "Check the suggested fields before saving. The original text is still in Paste details."
           : "AI suggestions: check each field before saving.",
         ...warnings,
       ],
@@ -961,7 +961,9 @@ export function RecordDialog({
                   ) : null}
                   {pasteReport.unclassified.length ? (
                     <div className="rounded-md border border-border bg-background p-2.5 text-muted-foreground">
-                      <p className="font-semibold text-foreground">Details needing manual entry</p>
+                      <p className="font-semibold text-foreground">
+                        {table === "leads" ? "Details to review" : "Details needing manual entry"}
+                      </p>
                       <ul className="mt-1.5 list-disc space-y-1 pl-4">
                         {pasteReport.unclassified.map((item, index) => (
                           <li key={`${item}-${index}`}>{item}</li>
