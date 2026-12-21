@@ -4,6 +4,7 @@ import { parseClientGroups } from "./client-group-paste";
 import { CALL_STATUSES } from "./call-status";
 import { extractLeadProseClauses } from "./lead-prose-clauses";
 import { linkedinUrl } from "./linkedin-url";
+import { parseUnlabelledLeadContacts } from "./lead-unlabelled-contacts";
 import { routeNamedLeadPhones } from "./lead-named-phones";
 
 const aliases: Record<string, keyof ExtractedLead> = {
@@ -537,6 +538,8 @@ export function parseLeadLocally(raw: string): LeadExtraction {
   if (raw.length > 12000)
     return { leads: [], warnings: ["Split the text into selections of up to 12,000 characters."] };
   if (raw.includes("\t")) return parseLeadBlocks(raw);
+  const unlabelled = parseUnlabelledLeadContacts(raw, places);
+  if (unlabelled) return unlabelled;
   const routed = routeNamedLeadPhones(raw, (label) => Boolean(aliases[key(label)]));
   const parsed = parseLeadBlocks(routed.text);
   return { leads: parsed.leads, warnings: [...new Set([...parsed.warnings, ...routed.warnings])] };
