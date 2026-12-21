@@ -2,23 +2,28 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Construction } from "lucide-react";
 import { ReportsAnalyticsModule } from "@/components/crm/reports-analytics-module";
 
+function moduleLabel(module: string) {
+  return module
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
 export const Route = createFileRoute("/modules/$module")({
-  head: () => ({
-    meta: [
-      { title: "Module — Zodiac HR Consultants" },
-      {
-        name: "description",
-        content:
-          "Reports and analytics module inside the Zodiac HR Consultants BD & L&D workspace.",
-      },
-      { property: "og:title", content: "Module — Zodiac HR Consultants" },
-      {
-        property: "og:description",
-        content:
-          "Reports and analytics module inside the Zodiac HR Consultants BD & L&D workspace.",
-      },
-    ],
-  }),
+  head: ({ params }) => {
+    const label = moduleLabel(params.module);
+    const title = `${label} — Zodiac HR Consultants`;
+    const description = `${label} in the Zodiac HR Consultants BD & L&D workspace.`;
+
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+      ],
+    };
+  },
   component: ModulePlaceholder,
 });
 
@@ -27,10 +32,7 @@ function ModulePlaceholder() {
   if (module === "reports" || module === "analytics") {
     return <ReportsAnalyticsModule view={module} />;
   }
-  const label = module
-    .split("-")
-    .map((part: string) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  const label = moduleLabel(module);
 
   return (
     <div className="p-4 sm:p-6">
