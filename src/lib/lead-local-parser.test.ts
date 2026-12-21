@@ -272,6 +272,48 @@ describe("local lead extraction", () => {
     );
   });
 
+  it("keeps the unlabelled WhatsApp-style sample separated", () => {
+    const result = parseLeadLocally(
+      "juniper bay logistics, pune\n\nriya mehta usually picks up after 4\nriya.shah@juniperbay.example\n\n+91 90000 10042 — Riya Mehta, procurement\nsend her the vendor deck once ready\n\nMonday fee proposal was for Shah\nRiya Shah / HR / +91 90000 10041\n\nriya.mehta@juniperbay.example\nalso got +91 90000 10043 for Riya, forgot which one",
+    );
+    expect(result.leads).toEqual([
+      {
+        company_name: "juniper bay logistics",
+        city: "Pune",
+        contact_name: "Riya Mehta",
+        designation: "procurement",
+        phone: "+91 90000 10042",
+        email: "riya.mehta@juniperbay.example",
+        notes: "riya mehta usually picks up after 4",
+      },
+      {
+        company_name: "juniper bay logistics",
+        city: "Pune",
+        contact_name: "Riya Shah",
+        designation: "HR",
+        phone: "+91 90000 10041",
+        email: "riya.shah@juniperbay.example",
+        notes: "Monday fee proposal was for Shah",
+      },
+    ]);
+    expect(result.warnings).toContain(
+      "Review: also got +91 90000 10043 for Riya, forgot which one",
+    );
+    expect(result.warnings).toContain("Review: send her the vendor deck once ready");
+  });
+
+  it("flags a shared number and an unmatched email across unlabelled contacts", () => {
+    const result = parseLeadLocally(
+      "riya shah / HR / +91 90000 10041\n+91 90000 10041 — Riya Mehta, procurement\nriya@example.com",
+    );
+    expect(result.leads).toHaveLength(2);
+    expect(result.leads.every((lead) => !lead.phone && !lead.email)).toBe(true);
+    expect(result.warnings.filter((warning) => warning.includes("contact unclear"))).toHaveLength(
+      2,
+    );
+    expect(result.warnings).toContain("Review: riya@example.com");
+  });
+
   it("keeps labelled contacts and their phone/email channels separate", () => {
     const result = parseLeadLocally(
       "Company: Aurora Labs\nName: Priya Shah\nPhone: 9000010001\nEmail: priya@example.com\n\nName: Rohan Mehta\nPhone: 9000010002\nEmail: rohan@example.com",
