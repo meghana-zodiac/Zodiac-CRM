@@ -1,3 +1,4 @@
+import { WhatsAppPilotPreview } from "@/components/crm/whatsapp-pilot-preview";
 import { useCrmDisplayName } from "@/components/crm/crm-display-name";
 import { RecordDateFilters } from "@/components/crm/record-date-filters";
 import {
@@ -754,6 +755,7 @@ function LeadsPage() {
             </a>
           </Button>
         ) : null}
+        {isAdmin ? <WhatsAppPilotPreview lead={row} /> : null}
         {whatsAppPhone ? (
           <a
             href={whatsappUrl(whatsAppPhone)}
