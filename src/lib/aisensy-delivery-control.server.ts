@@ -44,7 +44,7 @@ export async function manageAiSensyDelivery(
   const settings = {
     enabled: process.env["AISENSY_PILOT_INTERNAL_SEND_ENABLED"] === "true",
     apiKey: process.env["AISENSY_CAMPAIGN_API_KEY"],
-    contactId: process.env["AISENSY_PILOT_TEST_CONTACT_ID"]?.trim(),
+    leadId: process.env["AISENSY_PILOT_TEST_LEAD_ID"]?.trim(),
     destination: process.env["AISENSY_PILOT_TEST_DESTINATION"],
   };
 
@@ -57,58 +57,42 @@ export async function manageAiSensyDelivery(
     return { status: "disabled" } as const;
   }
 
-  if (input.action === "send_internal" || input.action === "status") {
-    const testContact =
-      settings.contactId && z.string().uuid().safeParse(settings.contactId).success
-        ? await admin
-            .from("contacts")
-            .select("id,first_name,last_name,phone,owner_name")
-            .eq("id", settings.contactId)
-            .maybeSingle()
-        : null;
-    if (testContact?.error) throw new Error("Couldn’t load the internal test contact.");
-    const target = testContact?.data ? internalTestTarget(testContact.data, settings) : null;
-
-    if (input.action === "send_internal") {
-      if (!testContact?.data || !target) return { status: "not_configured" } as const;
-      return sendAiSensyInternalTest(testContact.data, settings, {
-        reserve: async (destination) =>
-          reservation.parse(await run({ p_action: "reserve", p_destination: destination })),
-        finish: async (attemptId, accepted) => {
-          await run({ p_action: "finish", p_attempt_id: attemptId, p_accepted: accepted });
-        },
-      });
-    }
-
-    const { data: lead, error } = await admin
-      .from("leads")
-      .select("phone,phone_2,country")
-      .eq("id", input.leadId)
-      .maybeSingle();
-    if (error || !lead) throw new Error("Couldn’t load the selected lead.");
-    const destination = getCampaignDestination(lead);
-    const current = snapshot.parse(await run({ p_action: "status", p_destination: destination }));
-    return {
-      status: "snapshot",
-      paused: current.paused,
-      optedOut: current.optedOut,
-      canRecordOptOut: Boolean(destination),
-      sendingEnabled: settings.enabled,
-      testTarget:
-        target && settings.apiKey?.trim()
-          ? { name: target.userName, suffix: target.destination.slice(-4) }
-          : null,
-    } as const;
-  }
-
   const { data: lead, error } = await admin
     .from("leads")
-    .select("phone,phone_2,country")
+    .select("id,contact_name,owner_name,phone,phone_2,country")
     .eq("id", input.leadId)
     .maybeSingle();
   if (error || !lead) throw new Error("Couldn’t load the selected lead.");
-  const destination = getCampaignDestination(lead);
-  if (!destination) return { status: "invalid_destination" } as const;
-  await run({ p_action: "opt_out", p_destination: destination });
-  return { status: "updated" } as const;
+  const target = internalTestTarget(lead, settings);
+
+  if (input.action === "send_internal") {
+    if (!target) return { status: "not_configured" } as const;
+    return sendAiSensyInternalTest(lead, settings, {
+      reserve: async (destination) =>
+        reservation.parse(await run({ p_action: "reserve", p_destination: destination })),
+      finish: async (attemptId, accepted) => {
+        await run({ p_action: "finish", p_attempt_id: attemptId, p_accepted: accepted });
+      },
+    });
+  }
+
+  const destination = target?.destination ?? getCampaignDestination(lead);
+  if (input.action === "opt_out") {
+    if (!destination) return { status: "invalid_destination" } as const;
+    await run({ p_action: "opt_out", p_destination: destination });
+    return { status: "updated" } as const;
+  }
+
+  const current = snapshot.parse(await run({ p_action: "status", p_destination: destination }));
+  return {
+    status: "snapshot",
+    paused: current.paused,
+    optedOut: current.optedOut,
+    canRecordOptOut: Boolean(destination),
+    sendingEnabled: settings.enabled,
+    testTarget:
+      target && settings.apiKey?.trim()
+        ? { name: target.userName, suffix: target.destination.slice(-4) }
+        : null,
+  } as const;
 }

@@ -3,18 +3,19 @@ import { sameCrmOwner } from "./crm-owner";
 
 const CAMPAIGN_ENDPOINT = "https://backend.aisensy.com/campaign/t1/api/v2";
 
-type TestContact = {
+type TestLead = {
   id: string;
-  first_name: string | null;
-  last_name: string | null;
+  contact_name: string | null;
   phone: string | null;
+  phone_2: string | null;
+  country: string | null;
   owner_name: string | null;
 };
 
 type TestSettings = {
   enabled: boolean;
   apiKey?: string;
-  contactId?: string;
+  leadId?: string;
   destination?: string;
 };
 
@@ -22,17 +23,18 @@ type Claim =
   | { status: "duplicate" | "paused" | "opted_out" }
   | { status: "reserved"; attemptId: string };
 
-export function internalTestTarget(contact: TestContact, settings: TestSettings) {
+export function internalTestTarget(lead: TestLead, settings: TestSettings) {
   const expectedDestination = settings.destination?.trim();
-  const firstName = contact.first_name?.trim().split(/\s+/)[0];
+  const userName = lead.contact_name?.trim();
+  const firstName = userName?.split(/\s+/)[0];
   const destination = getCampaignDestination({
-    phone: contact.phone,
-    phone_2: null,
-    country: null,
+    ...lead,
+    // Only the explicitly configured test destination can supply a missing country.
+    country: lead.country ?? (expectedDestination?.startsWith("+91") ? "India" : null),
   });
   if (
-    contact.id !== settings.contactId ||
-    !sameCrmOwner("Meghana M", contact.owner_name) ||
+    lead.id !== settings.leadId ||
+    !sameCrmOwner("Meghana M", lead.owner_name) ||
     !destination ||
     destination !== expectedDestination ||
     !firstName ||
@@ -42,13 +44,13 @@ export function internalTestTarget(contact: TestContact, settings: TestSettings)
   }
   return {
     destination,
-    userName: [contact.first_name, contact.last_name].filter(Boolean).join(" ").trim(),
+    userName: userName!,
     templateParams: [firstName, "Meghana"] as [string, string],
   };
 }
 
 export async function sendAiSensyInternalTest(
-  contact: TestContact,
+  lead: TestLead,
   settings: TestSettings,
   actions: {
     reserve: (destination: string) => Promise<Claim>;
@@ -59,7 +61,7 @@ export async function sendAiSensyInternalTest(
   if (!settings.enabled) return { status: "disabled" } as const;
 
   const apiKey = settings.apiKey?.trim();
-  const target = internalTestTarget(contact, settings);
+  const target = internalTestTarget(lead, settings);
   if (!apiKey || !target) return { status: "not_configured" } as const;
 
   const claim = await actions.reserve(target.destination);

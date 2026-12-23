@@ -12,7 +12,7 @@ const sendResults = {
   opted_out: "This number has opted out.",
   paused: "The pilot is paused.",
   disabled: "Sending is disabled.",
-  not_configured: "The internal test contact or API key is missing.",
+  not_configured: "The selected test lead or API key is missing.",
   invalid_destination: "The lead needs one unambiguous phone number with a country code.",
 };
 
@@ -73,11 +73,13 @@ export function WhatsAppPilotDeliveryControls({ leadId }: { leadId: string }) {
               <Button
                 type="button"
                 size="sm"
-                disabled={current.paused || !current.sendingEnabled || change.isPending}
+                disabled={
+                  current.paused || current.optedOut || !current.sendingEnabled || change.isPending
+                }
                 onClick={() => {
                   if (
                     window.confirm(
-                      "Send one WhatsApp message to the configured internal test contact?",
+                      "Send one WhatsApp message to the configured internal test lead?",
                     )
                   )
                     change.mutate("send_internal");
