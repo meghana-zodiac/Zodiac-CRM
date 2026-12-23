@@ -4,9 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export const checkWhatsAppPilotConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) =>
-    z.object({ leadId: z.string().uuid() }).parse(data),
-  )
+  .validator((data: unknown) => z.object({ leadId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { requirePrimaryAdmin } = await import("./crm-admin.server");
     await requirePrimaryAdmin(context.userId);
@@ -28,9 +26,20 @@ export const checkWhatsAppPilotConnection = createServerFn({ method: "POST" })
       throw new Error("Couldn’t load the lead and its BD assignment.");
     }
     const { checkAiSensyPilot } = await import("./aisensy-pilot.server");
-    return checkAiSensyPilot(
-      lead.data,
-      members.data,
-      process.env["AISENSY_CAMPAIGN_API_KEY"],
-    );
+    return checkAiSensyPilot(lead.data, members.data, process.env["AISENSY_CAMPAIGN_API_KEY"]);
+  });
+
+export const whatsappPilotDelivery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        leadId: z.string().uuid(),
+        action: z.enum(["status", "pause", "resume", "opt_out", "send_internal"]),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { manageAiSensyDelivery } = await import("./aisensy-delivery-control.server");
+    return manageAiSensyDelivery(context.userId, data);
   });

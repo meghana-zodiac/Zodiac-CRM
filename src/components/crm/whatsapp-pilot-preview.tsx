@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WhatsAppPilotDeliveryControls } from "./whatsapp-pilot-delivery-controls";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -26,9 +27,7 @@ export function WhatsAppPilotPreview({
     mutationFn: () => checkConnection({ data: { leadId: lead.id } }),
   });
   const members = useQuery({ ...bdTeamMembersQuery(), enabled: open });
-  const preview = members.isSuccess
-    ? previewWhatsAppPilot(lead, members.data)
-    : null;
+  const preview = members.isSuccess ? previewWhatsAppPilot(lead, members.data) : null;
 
   return (
     <Dialog
@@ -46,17 +45,11 @@ export function WhatsAppPilotPreview({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>WhatsApp pilot preview</DialogTitle>
-          <DialogDescription>
-            Preview only. No message will be sent.
-          </DialogDescription>
+          <DialogDescription>Opening this preview sends no messages.</DialogDescription>
         </DialogHeader>
-        {members.isError ? (
-          <p role="alert">Couldn’t load the BD team.</p>
-        ) : null}
+        {members.isError ? <p role="alert">Couldn’t load the BD team.</p> : null}
         {members.isPending ? <p role="status">Loading the BD team…</p> : null}
-        {preview && "error" in preview ? (
-          <p role="status">{preview.error}</p>
-        ) : null}
+        {preview && "error" in preview ? <p role="status">{preview.error}</p> : null}
         {preview && "message" in preview ? (
           <div className="space-y-3 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -76,9 +69,7 @@ export function WhatsAppPilotPreview({
             >
               {connection.isPending ? "Checking setup…" : "Check AiSensy setup"}
             </Button>
-            {connection.isError ? (
-              <p role="alert">Couldn’t check the AiSensy setup.</p>
-            ) : null}
+            {connection.isError ? <p role="alert">Couldn’t check the AiSensy setup.</p> : null}
             {connection.data ? (
               <div role="status" className="space-y-1 text-muted-foreground">
                 <p>Campaign: {connection.data.campaignName}</p>
@@ -91,8 +82,7 @@ export function WhatsAppPilotPreview({
                   <p>{connection.data.error}</p>
                 ) : (
                   <p>
-                    Request preview for mobile ending in{" "}
-                    {connection.data.destinationSuffix}:{" "}
+                    Request preview for mobile ending in {connection.data.destinationSuffix}:{" "}
                     {connection.data.templateParams?.join(", ")}.
                   </p>
                 )}
@@ -101,6 +91,7 @@ export function WhatsAppPilotPreview({
             ) : null}
           </div>
         ) : null}
+        {open ? <WhatsAppPilotDeliveryControls leadId={lead.id} /> : null}
       </DialogContent>
     </Dialog>
   );
